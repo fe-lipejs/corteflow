@@ -68,9 +68,13 @@ serve(async (req) => {
         ? bsItems.map((i: any) => i.service_name).filter(Boolean).join(' + ')
         : (booking.services as any)?.name || 'Serviço';
     const salonName = (booking.tenants as any)?.name || 'Salão';
-    const description = booking.payment_mode === 'deposit'
+    const rawDescription = booking.payment_mode === 'deposit'
       ? `Sinal/Entrada (R$ ${booking.amount_paid} de R$ ${amountTotal}) - ${serviceName}`
       : `Agendamento de ${serviceName} no ${salonName}`;
+    const description =
+      rawDescription.length > 240 ? `${rawDescription.slice(0, 237)}...` : rawDescription;
+    const rawItemTitle = `${serviceName} - ${salonName}`;
+    const itemTitle = rawItemTitle.length > 240 ? `${rawItemTitle.slice(0, 237)}...` : rawItemTitle;
 
     let safeReturnUrl = returnUrl || '';
     if (!safeReturnUrl.startsWith('http://') && !safeReturnUrl.startsWith('https://')) {
@@ -87,7 +91,7 @@ serve(async (req) => {
       items: [
         {
           id: booking.service_id || booking.id,
-          title: `${serviceName} - ${salonName}`,
+          title: itemTitle,
           description,
           quantity: 1,
           currency_id: 'BRL',

@@ -663,9 +663,11 @@ serve(async (req) => {
         ? bsItems.map((i: any) => i.service_name).filter(Boolean).join(' + ')
         : (booking.services as any)?.name || 'Serviço';
     const salonName = (booking.tenants as any)?.name || 'Salão';
-    const description = booking.payment_mode === 'deposit'
+    const rawDescription = booking.payment_mode === 'deposit'
       ? `Sinal/Entrada (#${booking.order_number}) - ${serviceName} em ${salonName}`
       : `Agendamento (#${booking.order_number}) - ${serviceName} em ${salonName}`;
+    const description =
+      rawDescription.length > 240 ? `${rawDescription.slice(0, 237)}...` : rawDescription;
 
     const cleanDigits = String(customerPhone || '').replace(/\D/g, '') || 'cliente';
     const safeEmail =

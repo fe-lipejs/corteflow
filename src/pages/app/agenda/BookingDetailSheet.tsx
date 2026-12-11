@@ -532,7 +532,10 @@ export default function BookingDetailSheet({
                         return ((item as any).serviceBreakdown as typeof serviceItems).map((si, sIdx) => {
                           const sStart = new Date(cursorMs);
                           const sEnd = new Date(cursorMs + (si.duration_minutes || 30) * 60000);
-                          cursorMs = sEnd.getTime();
+                          cursorMs = sEnd.getTime() + (si.buffer_minutes || 0) * 60000;
+                          const itemPrice =
+                            Number(si.price || 0) +
+                            (booking.service_location === 'home' ? Number(si.home_price_extra || 0) : 0);
                           return (
                             <div key={`${si.service_id}-${sIdx}`} className="flex items-center justify-between gap-3 text-xs">
                               <span className="truncate" style={{ color: 'var(--theme-text-primary)' }}>
@@ -542,7 +545,7 @@ export default function BookingDetailSheet({
                                 {si.service_name}
                               </span>
                               <span className="font-bold shrink-0 tabular-nums" style={{ color: 'var(--theme-text-secondary)' }}>
-                                {fmt.format(si.price || 0)}
+                                {fmt.format(itemPrice)}
                               </span>
                             </div>
                           );
