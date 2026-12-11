@@ -22,7 +22,6 @@ import {
   Sparkles,
   ArrowRight,
   CheckCircle2,
-  ChevronUp,
   AlertTriangle,
   AlertCircle,
   Store,
@@ -950,12 +949,10 @@ export default function PublicStore() {
   const timeSlotsRef = useRef<HTMLDivElement>(null);
   const confirmBtnRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll hooks
+  // Auto-scroll suave para o topo ao entrar na Etapa 4 (mantendo visão limpa e sem cortes)
   useEffect(() => {
-    if (step >= 4) {
-      setTimeout(() => {
-        inputsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 300);
+    if (step === 4) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, [step]);
 
@@ -1613,9 +1610,19 @@ export default function PublicStore() {
     farFutureDayData,
   ]);
 
+  const totalExtraCatalogCount = useMemo(() => {
+    if (!allowMultipleServices || !selectedService) return 0;
+    return rawServicesList.filter((s: any) => {
+      if (!s || s.active === false) return false;
+      if (s.id === selectedService.id) return false;
+      if (bookingMode === "home" && s.service_mode === "instore") return false;
+      return true;
+    }).length;
+  }, [allowMultipleServices, selectedService, rawServicesList, bookingMode]);
+
   const candidateAdditionalServices = useMemo(() => {
     if (!allowMultipleServices || !selectedService || !selectedDate || !selectedTime) return [];
-    const selectedIds = new Set(selectedServicesList.map((s: any) => s.id));
+    const addedIds = new Set(additionalServices.map((s: any) => s.id));
     const mergedBlocked = farFutureDayData?.blockedTimes?.length
       ? [...(storeData?.professionalBlockedTimes || []), ...farFutureDayData.blockedTimes]
       : storeData?.professionalBlockedTimes || [];
@@ -1628,37 +1635,41 @@ export default function PublicStore() {
     return rawServicesList
       .filter((s: any) => {
         if (!s || s.active === false) return false;
-        if (selectedIds.has(s.id)) return false;
+        if (s.id === selectedService.id) return false;
         if (bookingMode === "home" && s.service_mode === "instore") return false;
         if (searchLower && !String(s.name || "").toLowerCase().includes(searchLower)) return false;
         return true;
       })
       .map((candidate: any) => {
-        const validation = validateMultiServiceSequenceAtTime({
-          date: selectedDate,
-          startTime: selectedTime,
-          services: [...selectedServicesList, candidate],
-          professionalId: selectedPro === "any" ? "any" : selectedPro?.id ?? "any",
-          professionals: activePros,
-          allServices: rawServicesList,
-          businessHours: businessHoursList,
-          proWorkingHours: storeData?.professionalWorkingHours || [],
-          blockedTimes: mergedBlocked,
-          existingBookings: mergedBookings,
-          proServices: storeData?.professionalServices || [],
-          serviceLocation: bookingMode,
-          clientDistanceKm: homeLocationData?.distanceKm ?? null,
-          salonHomeRadiusKm: settings?.home_service_radius_km ?? 10,
-          specialBusinessHours: storeData?.specialBusinessHours || [],
-        });
-        return { service: candidate, validation };
+        const isAdded = addedIds.has(candidate.id);
+        const validation = isAdded
+          ? { valid: true, eligibleProIds: [] as string[] }
+          : validateMultiServiceSequenceAtTime({
+              date: selectedDate,
+              startTime: selectedTime,
+              services: [...selectedServicesList, candidate],
+              professionalId: selectedPro === "any" ? "any" : selectedPro?.id ?? "any",
+              professionals: activePros,
+              allServices: rawServicesList,
+              businessHours: businessHoursList,
+              proWorkingHours: storeData?.professionalWorkingHours || [],
+              blockedTimes: mergedBlocked,
+              existingBookings: mergedBookings,
+              proServices: storeData?.professionalServices || [],
+              serviceLocation: bookingMode,
+              clientDistanceKm: homeLocationData?.distanceKm ?? null,
+              salonHomeRadiusKm: settings?.home_service_radius_km ?? 10,
+              specialBusinessHours: storeData?.specialBusinessHours || [],
+            });
+        return { service: candidate, isAdded, validation };
       })
-      .sort((a, b) => Number(b.validation.valid) - Number(a.validation.valid));
+      .sort((a, b) => Number(b.isAdded || b.validation.valid) - Number(a.isAdded || a.validation.valid));
   }, [
     allowMultipleServices,
     selectedService,
     selectedDate,
     selectedTime,
+    additionalServices,
     selectedServicesList,
     rawServicesList,
     addServiceSearch,
@@ -1685,7 +1696,7 @@ export default function PublicStore() {
     paymentMethod,
   ]);
 
-  const handleTryAddAdditionalService = (candidate: any, validation: ReturnType<typeof validateMultiServiceSequenceAtTime>) => {
+  const handleTryAddAdditionalService = (candidate: any, validation: { valid: boolean; message?: string }) => {
     setErrorMsg("");
     if (additionalServices.length >= 5) {
       setAddServiceFeedback("Você atingiu o limite de 5 serviços extras neste agendamento.");
@@ -4296,7 +4307,7 @@ export default function PublicStore() {
                   </motion.div>
                 )}
 
-                {/* ───────────────── STEP 4: CONFIRMATION & PAYMENT ───────────────── */}
+                {/* ───────────────── STEP 4: CONFIRMATION & PAYMENT (MINIMALIST & AIRY) ───────────────── */}
                 {step === 4 && (
                   <motion.div
                     key="s4"
@@ -4304,357 +4315,252 @@ export default function PublicStore() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.2 }}
-                    className="px-4 sm:px-6 lg:px-10 py-5 sm:py-8 max-w-5xl mx-auto w-full pb-40 lg:pb-12"
+                    transition={{ duration: 0.22 }}
+                    className="px-5 sm:px-8 lg:px-10 py-6 sm:py-10 max-w-5xl mx-auto w-full pb-44 lg:pb-16"
                   >
-                    {/* Header de Redução de Ansiedade */}
-                    <div className="mb-4 sm:mb-5 flex items-center justify-between gap-3 flex-wrap">
-                      <div>
-                        <span
-                          className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider"
-                          style={{ color: accent }}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Está quase pronto!</span>
-                        </span>
-                        <h2
-                          className="text-lg sm:text-xl font-extrabold tracking-tight mt-0.5"
-                          style={{ color: theme.textPrimary }}
-                        >
-                          Só falta confirmar seus dados
-                        </h2>
-                      </div>
-                    </div>
-
-                    {/* Resumo do Agendamento (com suporte opcional a múltiplos serviços sequenciais) */}
-                    <div
-                      className="rounded-2xl sm:rounded-3xl p-4 sm:p-5 mb-5 border space-y-3.5"
-                      style={{
-                        background: cardBackground,
-                        borderColor: cardBorderColor,
-                        boxShadow: cardShadowStyle,
-                      }}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <span
-                            className="text-[10px] font-bold uppercase tracking-wider block mb-1"
-                            style={{ color: theme.textMuted }}
-                          >
-                            Resumo do agendamento
-                          </span>
-                          <div
-                            className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs font-medium"
-                            style={{ color: theme.textSecondary }}
-                          >
-                            <span className="inline-flex items-center gap-1.5">
-                              <Calendar className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
-                              <strong style={{ color: theme.textPrimary }}>
-                                {selectedDate ? format(selectedDate, "dd 'de' MMM", { locale: ptBR }) : ""}
-                                {selectedTime
-                                  ? sequentialSchedule
-                                    ? ` · ${sequentialSchedule.startTime} às ${sequentialSchedule.endTime}`
-                                    : ` às ${selectedTime}`
-                                  : ""}
-                              </strong>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
-                              <span>{formatDuration(totalDurationMinutes)}</span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <User className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
-                              <span>{proName}</span>
-                            </span>
-                            {bookingMode === "home" && (
-                              <span className="inline-flex items-center gap-1.5">
-                                <Home className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
-                                <span className="truncate max-w-[220px]">
-                                  A domicílio{homeLocationData?.address ? ` • ${homeLocationData.address}` : ""}
-                                </span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <span className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: theme.textMuted }}>
-                            Valor total
-                          </span>
-                          <span
-                            className="text-base sm:text-lg font-black leading-tight block"
-                            style={{ color: theme.textPrimary }}
-                          >
-                            {money(total)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setStep(3)}
-                            className="text-[11px] font-bold underline mt-0.5 cursor-pointer hover:opacity-80"
-                            style={{ color: accent }}
-                          >
-                            Alterar horário
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Lista de serviços selecionados com horário sequencial individual */}
-                      <div
-                        className="pt-3 border-t space-y-2"
-                        style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" }}
+                    {/* Header Minimalista com Respiro */}
+                    <div className="mb-7 sm:mb-8">
+                      <h2
+                        className="text-2xl sm:text-3xl font-extrabold tracking-tight"
+                        style={{ color: theme.textPrimary, fontFamily: theme.fontSerif }}
                       >
-                        {(sequentialSchedule?.items || selectedServicesList.map((svc: any) => ({
-                          service: svc,
-                          startTime: selectedTime || "",
-                          endTime: "",
-                          durationMinutes: Number(svc?.duration_minutes) || 30,
-                        }))).map((item, idx) => (
-                          <div
-                            key={`${item.service?.id || idx}-${idx}`}
-                            className="flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 border"
-                            style={{
-                              borderColor: idx === 0
-                                ? (isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0")
-                                : `${accent}35`,
-                              background: idx === 0
-                                ? (isDark ? "rgba(255,255,255,0.02)" : "#F8FAFC")
-                                : `${accent}${isDark ? "10" : "08"}`,
-                            }}
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <p className="text-xs sm:text-sm font-bold truncate" style={{ color: theme.textPrimary }}>
-                                  {item.service?.name}
-                                </p>
-                                {selectedServicesList.length > 1 && (
-                                  <span
-                                    className="text-[10px] font-bold px-1.5 py-0.5 rounded-md"
-                                    style={{
-                                      background: idx === 0
-                                        ? (isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0")
-                                        : `${accent}20`,
-                                      color: idx === 0 ? theme.textSecondary : accent,
-                                    }}
-                                  >
-                                    {idx === 0 ? "Principal" : "Adicional"}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[11px] font-medium mt-0.5" style={{ color: theme.textSecondary }}>
-                                {item.startTime && item.endTime
-                                  ? `${item.startTime} às ${item.endTime} · ${formatDuration(item.durationMinutes)}`
-                                  : formatDuration(item.durationMinutes)}
-                              </p>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-xs sm:text-sm font-extrabold" style={{ color: theme.textPrimary }}>
-                                {money(item.service?.price ?? 0)}
-                              </span>
-                              {idx > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveAdditionalService(item.service.id)}
-                                  aria-label={`Remover ${item.service?.name}`}
-                                  title="Remover serviço adicional"
-                                  className="w-7 h-7 rounded-lg border flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer"
-                                  style={{
-                                    borderColor: cardBorderColor,
-                                    background: cardBackground,
-                                    color: theme.textSecondary,
-                                  }}
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Opção discreta e opcional para adicionar outro serviço */}
-                      {allowMultipleServices && !tenant?.isDemo && rawServicesList.length > 1 && (
-                        <div
-                          className="pt-2.5 border-t"
-                          style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowAddServicePicker((v) => !v);
-                                setAddServiceFeedback(null);
-                              }}
-                              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-80 cursor-pointer py-1"
-                              style={{ color: accent }}
-                            >
-                              {showAddServicePicker ? (
-                                <>
-                                  <ChevronUp className="w-4 h-4" />
-                                  <span>Fechar lista de serviços</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Plus className="w-4 h-4" />
-                                  <span>Adicionar outro serviço</span>
-                                </>
-                              )}
-                            </button>
-                            {additionalServices.length > 0 && (
-                              <span className="text-[11px] font-semibold" style={{ color: theme.textMuted }}>
-                                +{additionalServices.length} {additionalServices.length === 1 ? "adicionado" : "adicionados"}
-                              </span>
-                            )}
-                          </div>
-
-                          <AnimatePresence initial={false}>
-                            {showAddServicePicker && (
-                              <motion.div
-                                initial={{ opacity: 0, height: 0 }}
-                                animate={{ opacity: 1, height: "auto" }}
-                                exit={{ opacity: 0, height: 0 }}
-                                transition={{ duration: 0.2 }}
-                                className="overflow-hidden"
-                              >
-                                <div className="pt-3 space-y-2.5">
-                                  <p className="text-[11px] leading-snug" style={{ color: theme.textSecondary }}>
-                                    Os serviços extras serão realizados logo em seguida, com o mesmo profissional.
-                                  </p>
-
-                                  {rawServicesList.length > 6 && (
-                                    <div className="relative">
-                                      <Search
-                                        className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                                        style={{ color: theme.textMuted }}
-                                      />
-                                      <input
-                                        type="text"
-                                        value={addServiceSearch}
-                                        onChange={(e) => setAddServiceSearch(e.target.value)}
-                                        placeholder="Buscar serviço para adicionar..."
-                                        className="w-full h-10 rounded-xl border pl-8 pr-3 text-xs font-medium focus:outline-none"
-                                        style={{
-                                          background: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC",
-                                          borderColor: cardBorderColor,
-                                          color: theme.textPrimary,
-                                        }}
-                                      />
-                                    </div>
-                                  )}
-
-                                  {addServiceFeedback && (
-                                    <div
-                                      className="rounded-xl border p-3 text-xs font-medium space-y-2"
-                                      style={{
-                                        borderColor: "rgba(239, 68, 68, 0.35)",
-                                        background: "rgba(239, 68, 68, 0.08)",
-                                        color: "#EF4444",
-                                      }}
-                                    >
-                                      <div className="flex items-start gap-2">
-                                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                                        <span>{addServiceFeedback}</span>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setShowAddServicePicker(false);
-                                          setAddServiceFeedback(null);
-                                          setStep(3);
-                                        }}
-                                        className="text-[11px] font-bold underline cursor-pointer"
-                                        style={{ color: "#EF4444" }}
-                                      >
-                                        Escolher outro horário
-                                      </button>
-                                    </div>
-                                  )}
-
-                                  {candidateAdditionalServices.length === 0 ? (
-                                    <p className="text-xs py-2 text-center" style={{ color: theme.textMuted }}>
-                                      Nenhum outro serviço disponível para adicionar.
-                                    </p>
-                                  ) : (
-                                    <div className="max-h-60 overflow-y-auto space-y-2 pr-0.5">
-                                      {candidateAdditionalServices.map(({ service: cand, validation }) => {
-                                        const fits = validation.valid;
-                                        return (
-                                          <button
-                                            key={cand.id}
-                                            type="button"
-                                            onClick={() => handleTryAddAdditionalService(cand, validation)}
-                                            className="w-full rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer"
-                                            style={{
-                                              borderColor: cardBorderColor,
-                                              background: isDark ? "rgba(255,255,255,0.02)" : "#FFFFFF",
-                                              opacity: fits ? 1 : 0.62,
-                                            }}
-                                          >
-                                            <div className="min-w-0 flex-1">
-                                              <p className="text-xs sm:text-sm font-bold truncate" style={{ color: theme.textPrimary }}>
-                                                {cand.name}
-                                              </p>
-                                              <p className="text-[11px] mt-0.5" style={{ color: theme.textSecondary }}>
-                                                {formatDuration(cand.duration_minutes)} ·{" "}
-                                                <strong style={{ color: theme.textPrimary }}>{money(cand.price)}</strong>
-                                                {!fits && (
-                                                  <span className="ml-1.5 text-[10px] font-semibold" style={{ color: "#EF4444" }}>
-                                                    • Indisponível neste horário
-                                                  </span>
-                                                )}
-                                              </p>
-                                            </div>
-                                            <span
-                                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 inline-flex items-center gap-1"
-                                              style={{
-                                                background: fits ? `${accent}18` : (isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9"),
-                                                color: fits ? accent : theme.textMuted,
-                                              }}
-                                            >
-                                              <Plus className="w-3 h-3" />
-                                              <span>Adicionar</span>
-                                            </span>
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  )}
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-                      )}
+                        Confirmar agendamento
+                      </h2>
+                      <p className="text-xs sm:text-sm mt-1.5 font-medium" style={{ color: theme.textSecondary }}>
+                        Confira os detalhes com calma antes de concluir sua reserva.
+                      </p>
                     </div>
 
-                    {/* Split Form & Sticky Summary */}
-                    <div className="grid grid-cols-1 lg:grid-cols-[1fr_330px] gap-5 sm:gap-7 items-start">
-                      {/* Left: Inputs & Payment */}
-                      <div className="space-y-5">
-                        {/* 1. Seus Dados (Enxuto e Rápido) */}
+                    {/* Grid Equilibrado: Coluna Principal Arejada + Resumo Fixo no Desktop */}
+                    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 sm:gap-8 items-start">
+                      {/* Coluna Principal */}
+                      <div className="space-y-6 sm:space-y-7">
+                        {/* 1. Card: Seu Agendamento (Limpo, sem caixas dentro de caixas) */}
                         <div
-                          ref={inputsRef}
-                          className="p-5 sm:p-6 rounded-3xl border"
+                          className="rounded-3xl p-5 sm:p-7 border"
                           style={{
                             background: cardBackground,
                             borderColor: cardBorderColor,
                             boxShadow: cardShadowStyle,
                           }}
                         >
-                          <div className="flex items-center justify-between gap-2 mb-4">
-                            <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: theme.textPrimary }}>
-                              <User className="w-4 h-4" style={{ color: accent }} /> Seus dados para confirmação
-                            </h3>
+                          {/* Linha de Data, Horário e Profissional */}
+                          <div
+                            className="flex items-start justify-between gap-4 pb-4 border-b"
+                            style={{ borderColor: isDark ? "rgba(255,255,255,0.07)" : "#F1F5F9" }}
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-sm sm:text-base font-bold leading-snug" style={{ color: theme.textPrimary }}>
+                                {selectedDate ? format(selectedDate, "dd 'de' MMMM", { locale: ptBR }) : ""}
+                                {selectedTime
+                                  ? sequentialSchedule && selectedServicesList.length > 1
+                                    ? ` · ${sequentialSchedule.startTime} às ${sequentialSchedule.endTime}`
+                                    : ` às ${selectedTime}`
+                                  : ""}
+                              </p>
+                              <p className="text-xs font-medium" style={{ color: theme.textSecondary }}>
+                                {proName} · {formatDuration(totalDurationMinutes)}
+                              </p>
+                              {bookingMode === "home" && (
+                                <p className="text-xs font-medium flex items-center gap-1.5 pt-0.5" style={{ color: theme.textSecondary }}>
+                                  <Home className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
+                                  <span className="truncate">
+                                    A domicílio{homeLocationData?.address ? ` · ${homeLocationData.address}` : ""}
+                                  </span>
+                                </p>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setStep(3)}
+                              className="text-xs font-bold shrink-0 px-3 py-1.5 rounded-xl transition-opacity hover:opacity-80 cursor-pointer"
+                              style={{
+                                background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC",
+                                color: accent,
+                              }}
+                            >
+                              Alterar
+                            </button>
                           </div>
 
-                          <div className="space-y-4">
+                          {/* Lista Limpa de Serviços com Miniatura */}
+                          <div
+                            className="divide-y"
+                            style={{ borderColor: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9" }}
+                          >
+                            {(sequentialSchedule?.items || selectedServicesList.map((svc: any) => ({
+                              service: svc,
+                              startTime: selectedTime || "",
+                              endTime: "",
+                              durationMinutes: Number(svc?.duration_minutes) || 30,
+                            }))).map((item, idx) => (
+                              <div
+                                key={`${item.service?.id || idx}-${idx}`}
+                                className="py-4 flex items-center justify-between gap-3.5"
+                                style={{
+                                  borderColor: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9",
+                                }}
+                              >
+                                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                  {/* Miniatura sutil do serviço */}
+                                  <div
+                                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center"
+                                    style={{
+                                      background: `${accent}12`,
+                                      border: `1px solid ${isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.05)"}`,
+                                    }}
+                                  >
+                                    {item.service?.photo_url ? (
+                                      <img
+                                        src={item.service.photo_url}
+                                        alt={item.service.name}
+                                        className="w-full h-full object-cover"
+                                        loading="lazy"
+                                      />
+                                    ) : (
+                                      <Scissors className="w-4 h-4 opacity-75" style={{ color: accent }} />
+                                    )}
+                                  </div>
+
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-bold truncate" style={{ color: theme.textPrimary }}>
+                                      {item.service?.name}
+                                    </p>
+                                    <p className="text-xs font-medium mt-0.5" style={{ color: theme.textSecondary }}>
+                                      {selectedServicesList.length > 1 && item.startTime && item.endTime
+                                        ? `${item.startTime} às ${item.endTime} · ${formatDuration(item.durationMinutes)}`
+                                        : formatDuration(item.durationMinutes)}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                  <span className="text-sm font-extrabold" style={{ color: theme.textPrimary }}>
+                                    {money(item.service?.price ?? 0)}
+                                  </span>
+                                  {idx > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveAdditionalService(item.service.id)}
+                                      aria-label={`Remover ${item.service?.name}`}
+                                      title="Remover serviço"
+                                      className="w-7 h-7 rounded-full flex items-center justify-center transition-colors hover:opacity-80 cursor-pointer"
+                                      style={{
+                                        background: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9",
+                                        color: theme.textSecondary,
+                                      }}
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Resumo discreto de taxas a domicílio / subtotal quando houver mais de 1 item ou atendimento a domicílio */}
+                          {(selectedServicesList.length > 1 || (bookingMode === "home" && (travelFee > 0 || serviceHomeExtra > 0))) && (
+                            <div
+                              className="pt-3.5 pb-1 border-t space-y-1.5 text-xs"
+                              style={{ borderColor: isDark ? "rgba(255,255,255,0.07)" : "#F1F5F9" }}
+                            >
+                              {bookingMode === "home" && travelFee > 0 && (
+                                <div className="flex justify-between" style={{ color: theme.textSecondary }}>
+                                  <span>Taxa de deslocamento</span>
+                                  <span className="font-semibold" style={{ color: theme.textPrimary }}>{money(travelFee)}</span>
+                                </div>
+                              )}
+                              {bookingMode === "home" && serviceHomeExtra > 0 && (
+                                <div className="flex justify-between" style={{ color: theme.textSecondary }}>
+                                  <span>Adicional a domicílio</span>
+                                  <span className="font-semibold" style={{ color: theme.textPrimary }}>{money(serviceHomeExtra)}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between items-center pt-1">
+                                <span className="font-semibold" style={{ color: theme.textSecondary }}>
+                                  Valor total ({selectedServicesList.length} {selectedServicesList.length === 1 ? "serviço" : "serviços"})
+                                </span>
+                                <span className="text-sm sm:text-base font-extrabold" style={{ color: theme.textPrimary }}>
+                                  {money(total)}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Botão Sugestivo, Suave e Não-Intrusivo: "Incluir outro serviço" (abre Popup com fotos) */}
+                          {allowMultipleServices && !tenant?.isDemo && totalExtraCatalogCount > 0 && (
+                            <div className="pt-3">
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.99 }}
+                                onClick={() => {
+                                  setAddServiceFeedback(null);
+                                  setShowAddServicePicker(true);
+                                }}
+                                className="w-full rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer hover:opacity-90"
+                                style={{
+                                  background: isDark ? "rgba(255,255,255,0.03)" : `${accent}08`,
+                                  border: `1px dashed ${isDark ? `${accent}50` : `${accent}45`}`,
+                                }}
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div
+                                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                                    style={{
+                                      background: `${accent}16`,
+                                      color: accent,
+                                    }}
+                                  >
+                                    <Sparkles className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-xs sm:text-sm font-bold leading-tight" style={{ color: theme.textPrimary }}>
+                                      {additionalServices.length > 0 ? "Incluir mais um serviço" : "Incluir outro serviço"}
+                                    </p>
+                                    <p className="text-[11px] font-medium mt-0.5 truncate" style={{ color: theme.textSecondary }}>
+                                      Aproveite o mesmo horário sem novo agendamento
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <span
+                                  className="px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 inline-flex items-center gap-1"
+                                  style={{
+                                    background: `${accent}16`,
+                                    color: accent,
+                                  }}
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Incluir</span>
+                                </span>
+                              </motion.button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 2. Card: Seus Dados (Enxuto e com Respiro) */}
+                        <div
+                          ref={inputsRef}
+                          className="p-5 sm:p-7 rounded-3xl border"
+                          style={{
+                            background: cardBackground,
+                            borderColor: cardBorderColor,
+                            boxShadow: cardShadowStyle,
+                          }}
+                        >
+                          <h3 className="text-sm sm:text-base font-bold mb-5" style={{ color: theme.textPrimary }}>
+                            Seus dados
+                          </h3>
+
+                          <div className="space-y-5">
                             {/* WhatsApp / Telefone */}
                             <div>
                               <label
-                                className="block text-xs font-bold mb-1.5 transition-colors"
-                                style={{ color: phoneFieldError ? "#EF4444" : theme.textPrimary }}
+                                className="block text-xs font-semibold mb-2 transition-colors"
+                                style={{ color: phoneFieldError ? "#EF4444" : theme.textSecondary }}
                               >
-                                Seu WhatsApp com DDD
+                                WhatsApp com DDD
                               </label>
                               <div className="relative">
                                 <input
@@ -4671,7 +4577,7 @@ export default function PublicStore() {
                                     if (errorMsg) setErrorMsg("");
                                   }}
                                   maxLength={phoneFormat.maxLength}
-                                  className="w-full h-12 rounded-xl border pl-3.5 pr-10 text-sm font-medium focus:outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
+                                  className="w-full h-12 rounded-2xl border pl-4 pr-10 text-sm font-medium focus:outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
                                   style={{
                                     background: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC",
                                     borderColor: phoneFieldError
@@ -4715,11 +4621,11 @@ export default function PublicStore() {
                               )}
                             </div>
 
-                            {/* Nome Completo */}
+                            {/* Nome */}
                             <div>
                               <label
-                                className="block text-xs font-bold mb-1.5 transition-colors"
-                                style={{ color: nameFieldError ? "#EF4444" : theme.textPrimary }}
+                                className="block text-xs font-semibold mb-2 transition-colors"
+                                style={{ color: nameFieldError ? "#EF4444" : theme.textSecondary }}
                               >
                                 Seu nome
                               </label>
@@ -4735,7 +4641,7 @@ export default function PublicStore() {
                                     if (nameFieldError) setNameFieldError("");
                                     if (errorMsg) setErrorMsg("");
                                   }}
-                                  className="w-full h-12 rounded-xl border pl-3.5 pr-10 text-sm font-medium focus:outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
+                                  className="w-full h-12 rounded-2xl border pl-4 pr-10 text-sm font-medium focus:outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
                                   style={{
                                     background: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC",
                                     borderColor: nameFieldError
@@ -4770,7 +4676,7 @@ export default function PublicStore() {
                               )}
                             </div>
 
-                            {/* Observações (Secundário / Sob Demanda) */}
+                            {/* Observações (Sob Demanda) */}
                             {!showNotesInput && !customerNotes ? (
                               <button
                                 type="button"
@@ -4783,7 +4689,7 @@ export default function PublicStore() {
                               </button>
                             ) : (
                               <div>
-                                <div className="flex items-center justify-between mb-1.5">
+                                <div className="flex items-center justify-between mb-2">
                                   <label className="block text-xs font-semibold" style={{ color: theme.textSecondary }}>
                                     Observação (opcional)
                                   </label>
@@ -4803,7 +4709,7 @@ export default function PublicStore() {
                                   value={customerNotes}
                                   onChange={(e) => setCustomerNotes(e.target.value)}
                                   rows={2}
-                                  className="w-full rounded-xl border p-3 text-sm font-normal focus:outline-none resize-none transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
+                                  className="w-full rounded-2xl border p-3.5 text-sm font-normal focus:outline-none resize-none transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
                                   style={{
                                     background: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC",
                                     borderColor: cardBorderColor,
@@ -4817,127 +4723,119 @@ export default function PublicStore() {
                           </div>
                         </div>
 
-                        {/* 2. Condição e Forma de Pagamento (Intuitivo e Claro) */}
+                        {/* 3. Card: Pagamento (Sereno e Direto ao Ponto) */}
                         <div
-                          className="p-5 sm:p-6 rounded-3xl border space-y-4"
+                          className="p-5 sm:p-7 rounded-3xl border space-y-5"
                           style={{
                             background: cardBackground,
                             borderColor: cardBorderColor,
                             boxShadow: cardShadowStyle,
                           }}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: theme.textPrimary }}>
-                              <CreditCard className="w-4 h-4" style={{ color: accent }} /> Como você prefere pagar?
-                            </h3>
-                          </div>
+                          <h3 className="text-sm sm:text-base font-bold" style={{ color: theme.textPrimary }}>
+                            {allowedPaymentScopes.length === 1 && allowedPaymentScopes[0].key === "local"
+                              ? "Pagamento"
+                              : "Como prefere pagar?"}
+                          </h3>
 
-                          {/* Opções de Condição de Pagamento em Lista Clara */}
-                          <div className="space-y-2.5">
-                            {allowedPaymentScopes.map(({ key }) => {
-                              const isSelected = paymentScope === key;
-                              const depositPercentVal = settings?.deposit_percentage || 50;
-                              const partialNowVal = total * (depositPercentVal / 100);
-                              const partialRemainingVal = Math.max(0, total - partialNowVal);
+                          {allowedPaymentScopes.length === 1 && allowedPaymentScopes[0].key === "local" ? (
+                            <div className="flex items-center justify-between gap-4">
+                              <div className="space-y-0.5">
+                                <p className="text-xs sm:text-sm font-bold" style={{ color: theme.textPrimary }}>
+                                  Pagamento no local
+                                </p>
+                                <p className="text-xs leading-relaxed" style={{ color: theme.textSecondary }}>
+                                  Você não paga nada agora. O acerto é feito no estabelecimento.
+                                </p>
+                              </div>
+                              <span className="text-sm sm:text-base font-extrabold shrink-0" style={{ color: theme.textPrimary }}>
+                                {money(total)}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="space-y-3">
+                              {allowedPaymentScopes.map(({ key }) => {
+                                const isSelected = paymentScope === key;
+                                const depositPercentVal = settings?.deposit_percentage || 50;
+                                const partialNowVal = total * (depositPercentVal / 100);
+                                const partialRemainingVal = Math.max(0, total - partialNowVal);
 
-                              const optionTitle =
-                                key === "partial"
-                                  ? `Pagar entrada de ${depositPercentVal}%`
-                                  : key === "full"
-                                    ? "Pagar valor total agora"
-                                    : "Pagar no local";
+                                const optionTitle =
+                                  key === "partial"
+                                    ? `Entrada de ${depositPercentVal}%`
+                                    : key === "full"
+                                      ? "Valor total agora"
+                                      : "Pagar no local";
 
-                              const optionSub =
-                                key === "partial"
-                                  ? `Restante de ${money(partialRemainingVal)} pago no salão após o atendimento`
-                                  : key === "full"
-                                    ? "Tudo pago agora online • Nada pendente para o dia"
-                                    : `Você não paga nada agora • Pague ${money(total)} no salão`;
+                                const optionSub =
+                                  key === "partial"
+                                    ? `Restante de ${money(partialRemainingVal)} no dia do atendimento`
+                                    : key === "full"
+                                      ? "Nada pendente para o dia do atendimento"
+                                      : `Pague ${money(total)} diretamente no estabelecimento`;
 
-                              const payNowDisplay =
-                                key === "partial"
-                                  ? money(partialNowVal)
-                                  : key === "full"
-                                    ? money(total)
-                                    : "R$ 0 agora";
+                                const payNowDisplay =
+                                  key === "partial"
+                                    ? money(partialNowVal)
+                                    : key === "full"
+                                      ? money(total)
+                                      : "R$ 0 agora";
 
-                              const payNowCaption =
-                                key === "local" ? `Total no salão: ${money(total)}` : "Pagar agora";
-
-                              return (
-                                <button
-                                  key={key}
-                                  type="button"
-                                  onClick={() => setPaymentScope(key)}
-                                  className="w-full rounded-2xl p-3.5 sm:p-4 text-left border transition-all cursor-pointer flex items-center justify-between gap-3"
-                                  style={{
-                                    borderColor: isSelected ? accent : cardBorderColor,
-                                    background: isSelected
-                                      ? `${accent}${isDark ? "14" : "0c"}`
-                                      : isDark
-                                        ? "rgba(255,255,255,0.02)"
-                                        : "#F8FAFC",
-                                    boxShadow: isSelected ? `0 0 0 1.5px ${accent}` : "none",
-                                  }}
-                                >
-                                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                                    {/* Indicador Radio */}
-                                    <div
-                                      className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 transition-all"
-                                      style={{
-                                        border: isSelected
-                                          ? `5px solid ${accent}`
-                                          : `1.5px solid ${isDark ? "rgba(255,255,255,0.28)" : "#CBD5E1"}`,
-                                        background: isSelected ? "#FFFFFF" : "transparent",
-                                      }}
-                                    />
-
-                                    <div className="min-w-0 flex-1">
-                                      <p
-                                        className="text-xs sm:text-sm font-bold leading-snug"
-                                        style={{ color: theme.textPrimary }}
-                                      >
-                                        {optionTitle}
-                                      </p>
-                                      <p
-                                        className="text-[11px] mt-0.5 leading-snug"
-                                        style={{ color: theme.textSecondary }}
-                                      >
-                                        {optionSub}
-                                      </p>
+                                return (
+                                  <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => setPaymentScope(key)}
+                                    className="w-full rounded-2xl p-4 text-left border transition-all cursor-pointer flex items-center justify-between gap-3"
+                                    style={{
+                                      borderColor: isSelected ? accent : cardBorderColor,
+                                      background: isSelected
+                                        ? `${accent}${isDark ? "12" : "0a"}`
+                                        : isDark
+                                          ? "rgba(255,255,255,0.02)"
+                                          : "#F8FAFC",
+                                    }}
+                                  >
+                                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                                      <div
+                                        className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 transition-all"
+                                        style={{
+                                          border: isSelected
+                                            ? `5px solid ${accent}`
+                                            : `1.5px solid ${isDark ? "rgba(255,255,255,0.28)" : "#CBD5E1"}`,
+                                          background: isSelected ? "#FFFFFF" : "transparent",
+                                        }}
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-xs sm:text-sm font-bold leading-snug" style={{ color: theme.textPrimary }}>
+                                          {optionTitle}
+                                        </p>
+                                        <p className="text-[11px] mt-0.5 leading-snug" style={{ color: theme.textSecondary }}>
+                                          {optionSub}
+                                        </p>
+                                      </div>
                                     </div>
-                                  </div>
 
-                                  <div className="text-right shrink-0 pl-2">
                                     <span
-                                      className="text-xs sm:text-sm font-black block leading-tight"
+                                      className="text-xs sm:text-sm font-extrabold shrink-0 pl-2"
                                       style={{ color: isSelected ? accent : theme.textPrimary }}
                                     >
                                       {payNowDisplay}
                                     </span>
-                                    <span
-                                      className="text-[10px] font-medium block mt-0.5"
-                                      style={{ color: theme.textMuted }}
-                                    >
-                                      {payNowCaption}
-                                    </span>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
 
                           {/* Escolha PIX vs Cartão quando pagamento é online */}
                           {paymentScope !== "local" && (
                             <div
-                              className="pt-4 mt-1 border-t space-y-2.5"
-                              style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" }}
+                              className="pt-4 border-t space-y-3"
+                              style={{ borderColor: isDark ? "rgba(255,255,255,0.07)" : "#F1F5F9" }}
                             >
-                              <p
-                                className="text-xs font-bold"
-                                style={{ color: theme.textPrimary }}
-                              >
-                                Escolha a forma de pagamento:
+                              <p className="text-xs font-semibold" style={{ color: theme.textSecondary }}>
+                                Forma de pagamento online
                               </p>
                               <StripeLivePaymentSection
                                 ref={stripePaymentRef}
@@ -4979,7 +4877,7 @@ export default function PublicStore() {
                         {/* Mensagem de erro visível imediatamente no mobile */}
                         {errorMsg && (
                           <div
-                            className="lg:hidden rounded-2xl border p-3.5 text-xs font-semibold flex items-start gap-2.5"
+                            className="lg:hidden rounded-2xl border p-4 text-xs font-semibold flex items-start gap-2.5"
                             style={{
                               borderColor: "rgba(239, 68, 68, 0.35)",
                               background: "rgba(239, 68, 68, 0.08)",
@@ -4992,83 +4890,72 @@ export default function PublicStore() {
                         )}
                       </div>
 
-                      {/* Right: Sticky Summary Box (Desktop) / Compact Home Breakdown */}
-                      <div className="w-full">
+                      {/* Coluna Lateral Fixa Apenas no Desktop (evita duplicação visual no celular) */}
+                      <div className="hidden lg:block w-full">
                         <div
-                          className="lg:sticky lg:top-24 rounded-3xl border p-5 sm:p-6 space-y-4"
+                          className="lg:sticky lg:top-24 rounded-3xl border p-6 space-y-5"
                           style={{
                             background: cardBackground,
                             borderColor: cardBorderColor,
                             boxShadow: cardShadowStyle,
                           }}
                         >
-                          <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: theme.textSecondary }}>
-                            Resumo do Pagamento
+                          <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: theme.textMuted }}>
+                            Resumo do valor
                           </p>
 
-                          <div className="space-y-2.5 text-xs">
-                            {selectedServicesList.length > 1 ? (
-                              selectedServicesList.map((svc: any, idx: number) => (
-                                <div key={`${svc.id}-${idx}`} className="flex justify-between gap-2" style={{ color: theme.textSecondary }}>
-                                  <span className="truncate">{svc.name}</span>
-                                  <span className="font-semibold shrink-0" style={{ color: theme.textPrimary }}>{money(svc.price ?? 0)}</span>
-                                </div>
-                              ))
-                            ) : (
-                              <div className="flex justify-between" style={{ color: theme.textSecondary }}>
-                                <span>Valor do serviço</span>
-                                <span className="font-semibold" style={{ color: theme.textPrimary }}>{money(selectedService?.price ?? 0)}</span>
+                          <div className="space-y-3 text-xs">
+                            {selectedServicesList.map((svc: any, idx: number) => (
+                              <div key={`${svc.id}-${idx}`} className="flex justify-between gap-3" style={{ color: theme.textSecondary }}>
+                                <span className="truncate">{svc.name}</span>
+                                <span className="font-semibold shrink-0" style={{ color: theme.textPrimary }}>{money(svc.price ?? 0)}</span>
                               </div>
-                            )}
-                            {bookingMode === 'home' && travelFee > 0 && (
+                            ))}
+
+                            {bookingMode === "home" && travelFee > 0 && (
                               <div className="flex justify-between" style={{ color: theme.textSecondary }}>
                                 <span>
                                   Taxa de deslocamento
-                                  {selectedPro && selectedPro !== 'any' && (selectedPro as any).home_fee_type === 'per_km' && homeLocationData?.distanceKm != null && (
-                                    <span className="block text-xs opacity-60 font-normal">{homeLocationData.distanceKm.toFixed(1)} km × {money((selectedPro as any).home_fee_per_km || 0)}/km</span>
+                                  {selectedPro && selectedPro !== "any" && (selectedPro as any).home_fee_type === "per_km" && homeLocationData?.distanceKm != null && (
+                                    <span className="block text-[11px] opacity-60 font-normal">
+                                      {homeLocationData.distanceKm.toFixed(1)} km × {money((selectedPro as any).home_fee_per_km || 0)}/km
+                                    </span>
                                   )}
                                 </span>
                                 <span className="font-semibold" style={{ color: theme.textPrimary }}>{money(travelFee)}</span>
                               </div>
                             )}
-                            {bookingMode === 'home' && serviceHomeExtra > 0 && (
+
+                            {bookingMode === "home" && serviceHomeExtra > 0 && (
                               <div className="flex justify-between" style={{ color: theme.textSecondary }}>
                                 <span>Adicional a domicílio</span>
                                 <span className="font-semibold" style={{ color: theme.textPrimary }}>{money(serviceHomeExtra)}</span>
                               </div>
                             )}
-                            {bookingMode === 'home' && (
-                              <div className="flex justify-between font-bold border-t pt-2 mt-2" style={{ color: theme.textPrimary, borderColor: cardBorderColor }}>
-                                <span>Total do atendimento</span>
-                                <span>{money(total)}</span>
-                              </div>
-                            )}
+
                             <div
-                              className="flex justify-between items-baseline font-extrabold text-base border-t pt-3"
-                              style={{ borderColor: cardBorderColor }}
+                              className="flex justify-between items-baseline font-extrabold text-base border-t pt-4"
+                              style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" }}
                             >
-                              <span style={{ color: theme.textPrimary }}>Pagar agora</span>
+                              <span style={{ color: theme.textPrimary }}>
+                                {paymentScope === "local" ? "Total no local" : "Pagar agora"}
+                              </span>
                               <span style={{ color: accent, fontFamily: theme.fontSerif }}>
-                                {paymentScope === "local" ? "R$ 0,00" : money(amountPaid)}
+                                {paymentScope === "local" ? money(total) : money(amountPaid)}
                               </span>
                             </div>
+
                             {paymentScope === "partial" && (
                               <div className="flex justify-between text-xs" style={{ color: theme.textSecondary }}>
-                                <span>Restante no salão</span>
+                                <span>Restante no local</span>
                                 <span className="font-bold" style={{ color: theme.textPrimary }}>{money(amountDue)}</span>
-                              </div>
-                            )}
-                            {paymentScope === "local" && (
-                              <div className="flex justify-between text-xs" style={{ color: theme.textSecondary }}>
-                                <span>Pagar no salão</span>
-                                <span className="font-bold" style={{ color: theme.textPrimary }}>{money(total)}</span>
                               </div>
                             )}
                           </div>
 
                           {errorMsg && (
                             <div
-                              className="hidden lg:flex rounded-2xl border p-3 text-xs font-semibold items-start gap-2"
+                              className="rounded-2xl border p-3.5 text-xs font-semibold flex items-start gap-2"
                               style={{
                                 borderColor: "rgba(239, 68, 68, 0.35)",
                                 background: "rgba(239, 68, 68, 0.08)",
@@ -5085,7 +4972,7 @@ export default function PublicStore() {
                             whileTap={{ scale: 0.98 }}
                             onClick={handleConfirm}
                             disabled={isProcessing}
-                            className="hidden lg:flex w-full py-4 px-4 rounded-2xl font-bold text-sm items-center justify-center gap-2 transition-all cursor-pointer shadow-lg disabled:opacity-60"
+                            className="w-full py-4 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg disabled:opacity-60"
                             style={{
                               background: theme.btnPrimaryBg || accent,
                               color: theme.btnPrimaryText,
@@ -5432,6 +5319,271 @@ export default function PublicStore() {
           </main>
         </div>
       </div>
+
+      {/* ── MODAL / POPUP MINIMALISTA: INCLUIR OUTRO SERVIÇO (COM MINIATURAS) ── */}
+      <AnimatePresence>
+        {showAddServicePicker && step === 4 && allowMultipleServices && (
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6">
+            {/* Backdrop suave */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => {
+                setShowAddServicePicker(false);
+                setAddServiceFeedback(null);
+              }}
+              className="absolute inset-0 bg-black/55 backdrop-blur-sm"
+            />
+
+            {/* Bottom Sheet no Celular / Modal Centralizado no Desktop */}
+            <motion.div
+              initial={{ opacity: 0, y: 40, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full sm:max-w-lg rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[84dvh] sm:max-h-[80vh]"
+              style={{
+                background: cardBackground,
+                border: `1px solid ${cardBorderColor}`,
+              }}
+            >
+              {/* Alça superior no mobile */}
+              <div
+                className="w-10 h-1 rounded-full mx-auto mt-3.5 sm:hidden shrink-0"
+                style={{ background: isDark ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.12)" }}
+              />
+
+              {/* Cabeçalho */}
+              <div
+                className="px-6 pt-5 pb-4 border-b flex items-start justify-between gap-4 shrink-0"
+                style={{ borderColor: isDark ? "rgba(255,255,255,0.07)" : "#F1F5F9" }}
+              >
+                <div>
+                  <h3
+                    className="text-lg sm:text-xl font-extrabold tracking-tight"
+                    style={{ color: theme.textPrimary, fontFamily: theme.fontSerif }}
+                  >
+                    Incluir outro serviço
+                  </h3>
+                  <p className="text-xs mt-1 leading-relaxed" style={{ color: theme.textSecondary }}>
+                    Realizado logo em seguida com <strong style={{ color: theme.textPrimary }}>{proName}</strong>, no mesmo agendamento.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddServicePicker(false);
+                    setAddServiceFeedback(null);
+                  }}
+                  aria-label="Fechar"
+                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-opacity hover:opacity-80 cursor-pointer"
+                  style={{
+                    background: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9",
+                    color: theme.textPrimary,
+                  }}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Busca opcional apenas para catálogos maiores */}
+              {totalExtraCatalogCount > 6 && (
+                <div className="px-6 pt-4 shrink-0">
+                  <div className="relative">
+                    <Search
+                      className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ color: theme.textMuted }}
+                    />
+                    <input
+                      type="text"
+                      value={addServiceSearch}
+                      onChange={(e) => setAddServiceSearch(e.target.value)}
+                      placeholder="Buscar serviço..."
+                      className="w-full h-11 rounded-2xl border pl-10 pr-4 text-xs sm:text-sm font-medium focus:outline-none"
+                      style={{
+                        background: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC",
+                        borderColor: cardBorderColor,
+                        color: theme.textPrimary,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Aviso amigável caso o cliente toque em um serviço que não cabe no horário */}
+              {addServiceFeedback && (
+                <div className="px-6 pt-3.5 shrink-0">
+                  <div
+                    className="rounded-2xl border p-3.5 text-xs font-medium space-y-2"
+                    style={{
+                      borderColor: "rgba(239, 68, 68, 0.3)",
+                      background: "rgba(239, 68, 68, 0.07)",
+                      color: "#EF4444",
+                    }}
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{addServiceFeedback}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddServicePicker(false);
+                        setAddServiceFeedback(null);
+                        setStep(3);
+                      }}
+                      className="text-[11px] font-bold underline cursor-pointer"
+                      style={{ color: "#EF4444" }}
+                    >
+                      Escolher outro horário
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Lista de Serviços com Miniatura */}
+              <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+                {candidateAdditionalServices.length === 0 ? (
+                  <p className="text-xs py-8 text-center font-medium" style={{ color: theme.textMuted }}>
+                    Nenhum serviço encontrado.
+                  </p>
+                ) : (
+                  candidateAdditionalServices.map(({ service: cand, isAdded, validation }) => {
+                    const fits = validation.valid;
+                    return (
+                      <button
+                        key={cand.id}
+                        type="button"
+                        onClick={() => {
+                          if (isAdded) {
+                            handleRemoveAdditionalService(cand.id);
+                          } else {
+                            handleTryAddAdditionalService(cand, validation);
+                          }
+                        }}
+                        className="w-full rounded-2xl border p-3 flex items-center justify-between gap-3.5 text-left transition-all cursor-pointer"
+                        style={{
+                          borderColor: isAdded ? accent : cardBorderColor,
+                          background: isAdded
+                            ? `${accent}${isDark ? "12" : "08"}`
+                            : isDark
+                              ? "rgba(255,255,255,0.02)"
+                              : "#FFFFFF",
+                          opacity: isAdded || fits ? 1 : 0.58,
+                        }}
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          {/* Imagem pequena do serviço */}
+                          <div
+                            className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center"
+                            style={{
+                              background: `${accent}14`,
+                              border: `1px solid ${isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.05)"}`,
+                            }}
+                          >
+                            {cand.photo_url ? (
+                              <img
+                                src={cand.photo_url}
+                                alt={cand.name}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <Scissors className="w-5 h-5 opacity-75" style={{ color: accent }} />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs sm:text-sm font-bold truncate" style={{ color: theme.textPrimary }}>
+                              {cand.name}
+                            </p>
+                            <p className="text-xs font-medium mt-0.5" style={{ color: theme.textSecondary }}>
+                              {formatDuration(cand.duration_minutes)} ·{" "}
+                              <strong style={{ color: theme.textPrimary }}>{money(cand.price)}</strong>
+                            </p>
+                            {!isAdded && !fits && (
+                              <p className="text-[11px] font-medium mt-0.5" style={{ color: theme.textMuted }}>
+                                Não cabe neste horário
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <span
+                          className="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 inline-flex items-center gap-1 transition-all"
+                          style={{
+                            background: isAdded
+                              ? accent
+                              : fits
+                                ? `${accent}16`
+                                : isDark
+                                  ? "rgba(255,255,255,0.06)"
+                                  : "#F1F5F9",
+                            color: isAdded
+                              ? theme.btnPrimaryText
+                              : fits
+                                ? accent
+                                : theme.textMuted,
+                          }}
+                        >
+                          {isAdded ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Incluído</span>
+                            </>
+                          ) : fits ? (
+                            <>
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Incluir</span>
+                            </>
+                          ) : (
+                            <span>Indisponível</span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Rodapé com Resumo Vivo + Botão Concluir */}
+              <div
+                className="px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t flex items-center justify-between gap-4 shrink-0"
+                style={{
+                  borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9",
+                  background: cardBackground,
+                }}
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium truncate" style={{ color: theme.textSecondary }}>
+                    {selectedServicesList.length} {selectedServicesList.length === 1 ? "serviço" : "serviços"} · {formatDuration(totalDurationMinutes)}
+                  </p>
+                  <p className="text-sm sm:text-base font-extrabold leading-tight mt-0.5" style={{ color: theme.textPrimary }}>
+                    {money(total)}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddServicePicker(false);
+                    setAddServiceFeedback(null);
+                  }}
+                  className="px-6 py-3 rounded-2xl text-xs sm:text-sm font-bold transition-opacity hover:opacity-90 cursor-pointer shrink-0"
+                  style={{
+                    background: theme.btnPrimaryBg || accent,
+                    color: theme.btnPrimaryText,
+                  }}
+                >
+                  Concluir
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* ── STORE INFO MODAL ── */}
       <AnimatePresence>
