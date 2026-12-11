@@ -4460,6 +4460,43 @@ export default function PublicStore() {
                             ))}
                           </div>
 
+                          {/* Ação Minimalista Estilo Apple: Linha limpa alinhada às miniaturas */}
+                          {allowMultipleServices && !tenant?.isDemo && totalExtraCatalogCount > 0 && (
+                            <div
+                              className="border-t"
+                              style={{ borderColor: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9" }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddServiceFeedback(null);
+                                  setShowAddServicePicker(true);
+                                }}
+                                className="group w-full py-3.5 flex items-center justify-between gap-3.5 text-left transition-opacity hover:opacity-80 active:opacity-60 cursor-pointer"
+                              >
+                                <div className="flex items-center gap-3.5 min-w-0">
+                                  <div
+                                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors"
+                                    style={{
+                                      background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC",
+                                      color: accent,
+                                    }}
+                                  >
+                                    <PlusCircle className="w-5 h-5 stroke-[1.75]" />
+                                  </div>
+                                  <span className="text-sm font-semibold truncate" style={{ color: accent }}>
+                                    {additionalServices.length > 0 ? "Incluir mais um serviço" : "Incluir outro serviço"}
+                                  </span>
+                                </div>
+
+                                <ChevronRight
+                                  className="w-4 h-4 shrink-0 opacity-40 group-hover:opacity-80 group-hover:translate-x-0.5 transition-all"
+                                  style={{ color: theme.textSecondary }}
+                                />
+                              </button>
+                            </div>
+                          )}
+
                           {/* Resumo discreto de taxas a domicílio / subtotal quando houver mais de 1 item ou atendimento a domicílio */}
                           {(selectedServicesList.length > 1 || (bookingMode === "home" && (travelFee > 0 || serviceHomeExtra > 0))) && (
                             <div
@@ -4486,56 +4523,6 @@ export default function PublicStore() {
                                   {money(total)}
                                 </span>
                               </div>
-                            </div>
-                          )}
-
-                          {/* Botão Sugestivo, Suave e Não-Intrusivo: "Incluir outro serviço" (abre Popup com fotos) */}
-                          {allowMultipleServices && !tenant?.isDemo && totalExtraCatalogCount > 0 && (
-                            <div className="pt-3">
-                              <motion.button
-                                type="button"
-                                whileTap={{ scale: 0.99 }}
-                                onClick={() => {
-                                  setAddServiceFeedback(null);
-                                  setShowAddServicePicker(true);
-                                }}
-                                className="w-full rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer hover:opacity-90"
-                                style={{
-                                  background: isDark ? "rgba(255,255,255,0.03)" : `${accent}08`,
-                                  border: `1px dashed ${isDark ? `${accent}50` : `${accent}45`}`,
-                                }}
-                              >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <div
-                                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                                    style={{
-                                      background: `${accent}16`,
-                                      color: accent,
-                                    }}
-                                  >
-                                    <PlusCircle className="w-4 h-4" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="text-xs sm:text-sm font-bold leading-tight" style={{ color: theme.textPrimary }}>
-                                      {additionalServices.length > 0 ? "Incluir mais um serviço" : "Incluir outro serviço"}
-                                    </p>
-                                    <p className="text-[11px] font-medium mt-0.5 truncate" style={{ color: theme.textSecondary }}>
-                                      Aproveite o mesmo horário sem novo agendamento
-                                    </p>
-                                  </div>
-                                </div>
-
-                                <span
-                                  className="px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 inline-flex items-center gap-1"
-                                  style={{
-                                    background: `${accent}16`,
-                                    color: accent,
-                                  }}
-                                >
-                                  <Plus className="w-3.5 h-3.5" />
-                                  <span>Incluir</span>
-                                </span>
-                              </motion.button>
                             </div>
                           )}
                         </div>
