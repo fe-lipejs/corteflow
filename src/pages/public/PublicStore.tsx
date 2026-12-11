@@ -957,6 +957,22 @@ export default function PublicStore() {
     }
   }, [step]);
 
+  // Trava o scroll da página de fundo enquanto o popup de incluir serviço está aberto
+  useEffect(() => {
+    if (!(showAddServicePicker && step === 4)) return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    document.body.style.overscrollBehavior = "none";
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [showAddServicePicker, step]);
+
   useEffect(() => {
     if (step === 3 && selectedDate) {
       setTimeout(() => {
@@ -4460,10 +4476,10 @@ export default function PublicStore() {
                             ))}
                           </div>
 
-                          {/* Ação Minimalista Estilo Apple: Linha limpa alinhada às miniaturas */}
+                          {/* Ação Minimalista Estilo Apple com Toque Suave da Cor do Salão */}
                           {allowMultipleServices && !tenant?.isDemo && totalExtraCatalogCount > 0 && (
                             <div
-                              className="border-t"
+                              className="pt-3 border-t"
                               style={{ borderColor: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9" }}
                             >
                               <button
@@ -4472,13 +4488,16 @@ export default function PublicStore() {
                                   setAddServiceFeedback(null);
                                   setShowAddServicePicker(true);
                                 }}
-                                className="group w-full py-3.5 flex items-center justify-between gap-3.5 text-left transition-opacity hover:opacity-80 active:opacity-60 cursor-pointer"
+                                className="group w-full rounded-2xl px-3 py-2.5 flex items-center justify-between gap-3 text-left transition-opacity hover:opacity-90 active:opacity-75 cursor-pointer"
+                                style={{
+                                  background: isDark ? `${accent}14` : `${accent}0d`,
+                                }}
                               >
-                                <div className="flex items-center gap-3.5 min-w-0">
+                                <div className="flex items-center gap-3 min-w-0">
                                   <div
-                                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors"
+                                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0"
                                     style={{
-                                      background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC",
+                                      background: `${accent}1a`,
                                       color: accent,
                                     }}
                                   >
@@ -4490,8 +4509,8 @@ export default function PublicStore() {
                                 </div>
 
                                 <ChevronRight
-                                  className="w-4 h-4 shrink-0 opacity-40 group-hover:opacity-80 group-hover:translate-x-0.5 transition-all"
-                                  style={{ color: theme.textSecondary }}
+                                  className="w-4 h-4 shrink-0 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
+                                  style={{ color: accent }}
                                 />
                               </button>
                             </div>
@@ -5311,7 +5330,7 @@ export default function PublicStore() {
       {/* ── MODAL / POPUP MINIMALISTA: INCLUIR OUTRO SERVIÇO (COM MINIATURAS) ── */}
       <AnimatePresence>
         {showAddServicePicker && step === 4 && allowMultipleServices && (
-          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6">
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6 overscroll-none">
             {/* Backdrop suave */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -5321,7 +5340,7 @@ export default function PublicStore() {
                 setShowAddServicePicker(false);
                 setAddServiceFeedback(null);
               }}
-              className="absolute inset-0 bg-black/55 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/55 backdrop-blur-sm touch-none"
             />
 
             {/* Bottom Sheet no Celular / Modal Centralizado no Desktop */}
@@ -5432,7 +5451,7 @@ export default function PublicStore() {
               )}
 
               {/* Lista de Serviços com Miniatura */}
-              <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+              <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-3">
                 {candidateAdditionalServices.length === 0 ? (
                   <p className="text-xs py-8 text-center font-medium" style={{ color: theme.textMuted }}>
                     Nenhum serviço encontrado.
