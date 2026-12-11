@@ -27,6 +27,7 @@ import {
   Store,
   Home,
   Plus,
+  PlusCircle,
   Search,
 } from "lucide-react";
 import { format, addDays, startOfDay, endOfDay, differenceInCalendarDays } from "date-fns";
@@ -1645,22 +1646,22 @@ export default function PublicStore() {
         const validation = isAdded
           ? { valid: true, eligibleProIds: [] as string[] }
           : validateMultiServiceSequenceAtTime({
-              date: selectedDate,
-              startTime: selectedTime,
-              services: [...selectedServicesList, candidate],
-              professionalId: selectedPro === "any" ? "any" : selectedPro?.id ?? "any",
-              professionals: activePros,
-              allServices: rawServicesList,
-              businessHours: businessHoursList,
-              proWorkingHours: storeData?.professionalWorkingHours || [],
-              blockedTimes: mergedBlocked,
-              existingBookings: mergedBookings,
-              proServices: storeData?.professionalServices || [],
-              serviceLocation: bookingMode,
-              clientDistanceKm: homeLocationData?.distanceKm ?? null,
-              salonHomeRadiusKm: settings?.home_service_radius_km ?? 10,
-              specialBusinessHours: storeData?.specialBusinessHours || [],
-            });
+            date: selectedDate,
+            startTime: selectedTime,
+            services: [...selectedServicesList, candidate],
+            professionalId: selectedPro === "any" ? "any" : selectedPro?.id ?? "any",
+            professionals: activePros,
+            allServices: rawServicesList,
+            businessHours: businessHoursList,
+            proWorkingHours: storeData?.professionalWorkingHours || [],
+            blockedTimes: mergedBlocked,
+            existingBookings: mergedBookings,
+            proServices: storeData?.professionalServices || [],
+            serviceLocation: bookingMode,
+            clientDistanceKm: homeLocationData?.distanceKm ?? null,
+            salonHomeRadiusKm: settings?.home_service_radius_km ?? 10,
+            specialBusinessHours: storeData?.specialBusinessHours || [],
+          });
         return { service: candidate, isAdded, validation };
       })
       .sort((a, b) => Number(b.isAdded || b.validation.valid) - Number(a.isAdded || a.validation.valid));
@@ -1705,7 +1706,7 @@ export default function PublicStore() {
     if (!validation.valid) {
       setAddServiceFeedback(
         validation.message ||
-          "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
+        "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
       );
       return;
     }
@@ -1959,7 +1960,7 @@ export default function PublicStore() {
       if (additionalServices.length > 0 && currentMultiServiceValidation && !currentMultiServiceValidation.valid) {
         setErrorMsg(
           currentMultiServiceValidation.message ||
-            "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
+          "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
         );
         setIsProcessing(false);
         return;
@@ -4512,7 +4513,7 @@ export default function PublicStore() {
                                       color: accent,
                                     }}
                                   >
-                                    <Sparkles className="w-4 h-4" />
+                                    <PlusCircle className="w-4 h-4" />
                                   </div>
                                   <div className="min-w-0">
                                     <p className="text-xs sm:text-sm font-bold leading-tight" style={{ color: theme.textPrimary }}>
