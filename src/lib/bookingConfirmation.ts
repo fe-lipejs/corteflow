@@ -31,6 +31,10 @@ export interface BookingConfirmationInput {
   services?: {
     name?: string | null;
   } | null;
+  booking_services?: Array<{
+    service_name?: string | null;
+    sort_order?: number;
+  }> | null;
 }
 
 export interface BookingConfirmationInfo {
@@ -168,7 +172,14 @@ export function buildClientConfirmationWhatsAppUrl(booking: BookingConfirmationI
 
   const customerName = booking.customer?.name || booking.customers?.name || 'Cliente';
   const firstName = customerName.trim().split(' ')[0] || 'Cliente';
-  const serviceName = booking.service?.name || booking.services?.name || 'atendimento';
+  const multiNames = Array.isArray(booking.booking_services) && booking.booking_services.length > 0
+    ? [...booking.booking_services]
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map((item) => item.service_name)
+        .filter(Boolean)
+        .join(' + ')
+    : '';
+  const serviceName = multiNames || booking.service?.name || booking.services?.name || 'atendimento';
 
   let dateTimePart = '';
   if (booking.scheduled_at) {

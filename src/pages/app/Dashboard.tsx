@@ -20,6 +20,7 @@ import {
   useUpdateBooking,
 } from '../../hooks/useBookings';
 import { getBookingConfirmationInfo } from '../../lib/bookingConfirmation';
+import { formatBookingServicesLabel } from '../../lib/bookingServices';
 import { resolveEffectiveBusinessHoursForDate } from '../../lib/availability';
 import { useTenantAvailabilityMeta } from '../../hooks/useBookingHorizon';
 import { BookingMetaIcons, WhatsAppSvgIcon } from './agenda/BookingMetaIcons';
@@ -104,7 +105,8 @@ export default function Dashboard() {
           *,
           customer:customers ( id, name, phone, email, segment ),
           professional:professionals ( id, name, agenda_color, photo_url ),
-          service:services ( id, name, duration_minutes, buffer_minutes, color, price )
+          service:services ( id, name, duration_minutes, buffer_minutes, color, price ),
+          booking_services ( id, service_id, service_name, price, home_price_extra, duration_minutes, buffer_minutes, sort_order, is_primary )
         `)
         .eq('tenant_id', tenantId)
         .gte('scheduled_at', todayStart)
@@ -133,7 +135,8 @@ export default function Dashboard() {
           *,
           customer:customers ( id, name, phone, email, segment ),
           professional:professionals ( id, name, agenda_color, photo_url ),
-          service:services ( id, name, duration_minutes, buffer_minutes, color, price )
+          service:services ( id, name, duration_minutes, buffer_minutes, color, price ),
+          booking_services ( id, service_id, service_name, price, home_price_extra, duration_minutes, buffer_minutes, sort_order, is_primary )
         `)
         .eq('tenant_id', tenantId)
         .gte('scheduled_at', pastLookback)
@@ -161,7 +164,8 @@ export default function Dashboard() {
         .from('bookings')
         .select(`
           id, scheduled_at, amount_total, status, payment_mode, payment_status,
-          service:services ( name )
+          service:services ( name ),
+          booking_services ( service_name, price, home_price_extra, sort_order )
         `)
         .eq('tenant_id', tenantId)
         .gte('scheduled_at', past30DaysStart)
@@ -342,7 +346,21 @@ export default function Dashboard() {
 
   // Top Serviços
   const servicesStats: Record<string, { count: number; revenue: number }> = {};
-  confirmedRecentBookings.forEach(b => {
+  confirmedRecentBookings.forEach((b: any) => {
+    const bsList = Array.isArray(b.booking_services) ? b.booking_services : [];
+    if (bsList.length > 0) {
+      bsList.forEach((item: any) => {
+        const name = item?.service_name;
+        if (!name) return;
+        if (!servicesStats[name]) {
+          servicesStats[name] = { count: 0, revenue: 0 };
+        }
+        servicesStats[name].count += 1;
+        servicesStats[name].revenue += Number(item.price || 0) + Number(item.home_price_extra || 0);
+      });
+      return;
+    }
+
     const serviceData = b.service as any;
     const serviceName = Array.isArray(serviceData) ? serviceData[0]?.name : serviceData?.name;
 
@@ -694,7 +712,7 @@ export default function Dashboard() {
                   <div className="flex flex-col gap-2.5">
                     {group.items.map((item) => {
                       const customerName = item.customer?.name || item.customers?.name || 'Cliente';
-                      const serviceName = item.service?.name || item.services?.name || 'Serviço';
+                      const serviceName = formatBookingServicesLabel(item);
                       const proName = item.professional?.name || item.professionals?.name || 'Equipe';
                       const confInfo = getBookingConfirmationInfo(item);
                       const schedDate = new Date(item.scheduled_at);

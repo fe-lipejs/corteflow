@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { useState, useMemo } from "react";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { useLockBodyScroll } from "../../../hooks/useLockBodyScroll";
+import { formatBookingServicesLabel } from "../../../lib/bookingServices";
 
 interface Props {
   tenantId: string;
@@ -29,7 +30,8 @@ export default function PendingBookingsModal({ tenantId, onClose, onBookingClick
           *,
           customer:customers(name, phone),
           professional:professionals(name, agenda_color),
-          service:services(name, duration_minutes)
+          service:services(name, duration_minutes),
+          booking_services(service_name, sort_order)
         `)
         .eq("tenant_id", tenantId)
         .in("status", ["pending", "confirmed", "arrived", "in_progress"])
@@ -116,7 +118,7 @@ export default function PendingBookingsModal({ tenantId, onClose, onBookingClick
                   {b.customer?.name || "Cliente sem nome"}
                 </p>
                 <p className="text-xs mt-0.5 truncate opacity-75" style={{ color: theme.textMuted }}>
-                  {b.service?.name}
+                  {formatBookingServicesLabel(b, b.service?.name || "Serviço")}
                 </p>
               </div>
             ))

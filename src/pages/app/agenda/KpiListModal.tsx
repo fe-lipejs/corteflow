@@ -12,6 +12,7 @@ import type { Booking } from '../../../hooks/useBookings';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useLockBodyScroll } from '../../../hooks/useLockBodyScroll';
 import { getBookingConfirmationInfo } from '../../../lib/bookingConfirmation';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 import { BookingMetaIcons, WhatsAppSvgIcon } from './BookingMetaIcons';
 
 interface KpiListModalProps {
@@ -245,7 +246,7 @@ export default function KpiListModal({
                       className="text-xs truncate mt-0.5 opacity-75"
                       style={{ color: 'var(--theme-text-secondary)' }}
                     >
-                      <span>{b.service?.name ?? 'Serviço'}</span>
+                      <span>{formatBookingServicesLabel(b)}</span>
                       {b.professional?.name && (
                         <span> · com {b.professional.name.split(' ')[0]}</span>
                       )}

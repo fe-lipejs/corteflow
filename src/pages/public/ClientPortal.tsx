@@ -7,6 +7,7 @@ import { useCancelBooking, useRescheduleBooking, useBookingsRealtime } from '../
 import { format, isBefore, addHours, startOfDay, endOfDay, differenceInCalendarDays } from 'date-fns';
 import { generateAvailableSlots, resolveEffectiveBusinessHoursForDate } from '../../lib/availability';
 import type { Slot } from '../../lib/availability';
+import { formatBookingServicesLabel, getBookingServiceItems, getBookingTotalDuration } from '../../lib/bookingServices';
 import {
   buildHorizonDateList,
   CAROUSEL_LOAD_MORE_STEP,
@@ -295,10 +296,33 @@ export default function ClientPortal() {
     const isOriginalDay = originalRescheduleDay ? isSameCalendarDate(newDate, originalRescheduleDay) : false;
     if (!isOriginalDay && !isDateWithinBookingHorizon(newDate, maxAdvanceDays)) return [];
 
-    const service =
+    const primaryService =
       storeData?.services?.find((s: any) => s.id === rescheduleBooking.service_id) ||
       rescheduleBooking.services;
-    if (!service) return [];
+    const itemList = getBookingServiceItems(rescheduleBooking);
+    const servicesForReschedule =
+      itemList.length > 0
+        ? itemList.map((it) => {
+            const catalog = storeData?.services?.find((s: any) => s.id === it.service_id);
+            return {
+              id: it.service_id,
+              name: it.service_name,
+              duration_minutes: it.duration_minutes || catalog?.duration_minutes || 30,
+              buffer_minutes: it.buffer_minutes ?? catalog?.buffer_minutes ?? 0,
+            };
+          })
+        : primaryService
+          ? [
+              {
+                ...primaryService,
+                duration_minutes:
+                  rescheduleBooking.duration_minutes ?? primaryService.duration_minutes ?? 30,
+                buffer_minutes:
+                  rescheduleBooking.buffer_minutes ?? primaryService.buffer_minutes ?? 0,
+              },
+            ]
+          : [];
+    if (servicesForReschedule.length === 0) return [];
 
     const mergedBlocked = farFutureDayData?.blockedTimes?.length
       ? [...(storeData?.professionalBlockedTimes || []), ...farFutureDayData.blockedTimes]
@@ -311,12 +335,18 @@ export default function ClientPortal() {
     const otherBookings = rawBookings.filter((bk: any) => bk.id !== rescheduleBooking.id);
 
     return generateAvailableSlots(
-      newDate, service, rescheduleBooking.professional_id || 'any',
-      storeData?.professionals || [], storeData?.services || [], storeData?.businessHours || [],
-      storeData?.professionalWorkingHours || [], mergedBlocked,
-      otherBookings, storeData?.professionalServices || [],
-      [service],
-      'instore',
+      newDate,
+      servicesForReschedule[0],
+      rescheduleBooking.professional_id || 'any',
+      storeData?.professionals || [],
+      storeData?.services || [],
+      storeData?.businessHours || [],
+      storeData?.professionalWorkingHours || [],
+      mergedBlocked,
+      otherBookings,
+      storeData?.professionalServices || [],
+      servicesForReschedule,
+      (rescheduleBooking.service_location as 'instore' | 'home') || 'instore',
       null,
       undefined,
       storeData?.specialBusinessHours || []
@@ -874,10 +904,14 @@ export default function ClientPortal() {
                           #{b.order_number}
                         </span>
                       </div>
-                      <h3 className="font-serif font-bold text-xl" style={{ color: theme.textPrimary }}>{b.services?.name}</h3>
+                      <h3 className="font-serif font-bold text-xl" style={{ color: theme.textPrimary }}>
+                        {formatBookingServicesLabel(b, b.services?.name || 'Serviço')}
+                      </h3>
                       <p className="text-xs mt-1" style={{ color: theme.textSecondary }}>
                         com <strong>{b.professionals?.name || 'Profissional'}</strong>
-                        {b.services?.duration_minutes ? ` • ${formatDuration(b.services.duration_minutes)}` : ''}
+                        {(b.duration_minutes || b.services?.duration_minutes)
+                          ? ` • ${formatDuration(b.duration_minutes || b.services?.duration_minutes)}`
+                          : ''}
                       </p>
                     </div>
                     <div className="text-right">
@@ -1013,10 +1047,14 @@ export default function ClientPortal() {
             {pastBookings.map((b: any) => (
               <div key={b.id} className="rounded-2xl p-4 border opacity-75 flex items-center justify-between" style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                 <div>
-                  <h4 className="font-bold text-sm" style={{ color: theme.textPrimary }}>{b.services?.name}</h4>
+                  <h4 className="font-bold text-sm" style={{ color: theme.textPrimary }}>
+                    {formatBookingServicesLabel(b, b.services?.name || 'Serviço')}
+                  </h4>
                   <p className="text-xs" style={{ color: theme.textSecondary }}>
                     {format(new Date(b.scheduled_at), "dd/MM/yyyy 'às' HH:mm")} • com {b.professionals?.name}
-                    {b.services?.duration_minutes ? ` • ${formatDuration(b.services.duration_minutes)}` : ''}
+                    {(b.duration_minutes || b.services?.duration_minutes)
+                      ? ` • ${formatDuration(b.duration_minutes || b.services?.duration_minutes)}`
+                      : ''}
                   </p>
                 </div>
                 <span className="text-xs font-bold uppercase px-2.5 py-1 rounded-full border" style={{ borderColor: theme.border, color: theme.textSecondary }}>
@@ -1137,8 +1175,10 @@ export default function ClientPortal() {
               <div>
                 <h3 className="text-2xl font-serif font-bold" style={{ color: theme.textPrimary }}>Reagendar</h3>
                 <p className="text-xs mt-1" style={{ color: theme.textSecondary }}>
-                  {rescheduleBooking.services?.name}
-                  {rescheduleBooking.services?.duration_minutes ? ` • ${formatDuration(rescheduleBooking.services.duration_minutes)}` : ''}
+                  {formatBookingServicesLabel(rescheduleBooking, rescheduleBooking.services?.name || 'Serviço')}
+                  {getBookingTotalDuration(rescheduleBooking) > 0
+                    ? ` • ${formatDuration(getBookingTotalDuration(rescheduleBooking))}`
+                    : ''}
                 </p>
               </div>
               <button onClick={() => setRescheduleBooking(null)} className="p-2 rounded-full hover:bg-black/5 shrink-0" style={{ color: theme.textPrimary }}>

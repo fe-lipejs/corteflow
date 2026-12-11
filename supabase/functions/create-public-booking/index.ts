@@ -13,8 +13,8 @@ function haversineKm(
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.sin(dLon / 2) ** 2 *
-      Math.cos((pos1.lat * Math.PI) / 180) *
-      Math.cos((pos2.lat * Math.PI) / 180);
+    Math.cos((pos1.lat * Math.PI) / 180) *
+    Math.cos((pos2.lat * Math.PI) / 180);
   return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
@@ -72,6 +72,7 @@ serve(async (req) => {
     const {
       tenant_id,
       service_id,
+      additional_service_ids,
       professional_id,
       customer,
       scheduled_at,
@@ -82,10 +83,39 @@ serve(async (req) => {
       client_lat,
       client_lng,
       customer_notes,
+      idempotency_key,
     } = payload;
 
     if (!tenant_id || !service_id || !customer || !scheduled_at || !booking_mode) {
       throw new Error("Missing required booking fields.");
+    }
+
+    const cleanIdempotencyKey =
+      typeof idempotency_key === "string" && idempotency_key.trim().length > 0
+        ? idempotency_key.trim().slice(0, 120)
+        : null;
+
+    if (cleanIdempotencyKey) {
+      const { data: existingIdempotent } = await supabase
+        .from("bookings")
+        .select("id, order_number, amount_total, amount_paid, duration_minutes, buffer_minutes, status")
+        .eq("tenant_id", tenant_id)
+        .eq("idempotency_key", cleanIdempotencyKey)
+        .not("status", "in", "(canceled,no_show)")
+        .maybeSingle();
+
+      if (existingIdempotent) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            deduplicated: true,
+            booking: existingIdempotent,
+          }),
+          {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
     }
 
     const scheduledDate = new Date(scheduled_at);
@@ -110,11 +140,11 @@ serve(async (req) => {
       throw new Error("Período de avaliação encerrado. O estabelecimento está temporariamente indisponível para agendamentos.");
     }
 
-    // Fetch tenant_settings & stripe_connect_accounts for horizon, coordinates, deposit_percentage & payment policy enforcement
+    // Fetch tenant_settings & stripe_connect_accounts for horizon, coordinates, deposit_percentage, feature flag & payment policy
     const [{ data: tenantSettings }, { data: connectAccount }] = await Promise.all([
       supabase
         .from("tenant_settings")
-        .select("latitude, longitude, deposit_percentage, max_advance_days, payment_methods, booking_payment_mode, accept_local_payment, accept_online_payment")
+        .select("latitude, longitude, deposit_percentage, max_advance_days, payment_methods, booking_payment_mode, accept_local_payment, accept_online_payment, allow_multiple_services")
         .eq("tenant_id", tenant_id)
         .maybeSingle(),
       supabase
@@ -194,93 +224,85 @@ serve(async (req) => {
       if (targetDateKey > maxDateKey) {
         const maxDateBR = maxDateKey.split("-").reverse().join("/");
         throw new Error(
-          `Data fora da antecedência máxima permitida (${effectiveMaxAdvanceDays} ${
-            effectiveMaxAdvanceDays === 1 ? "dia" : "dias"
+          `Data fora da antecedência máxima permitida (${effectiveMaxAdvanceDays} ${effectiveMaxAdvanceDays === 1 ? "dia" : "dias"
           }, disponível até ${maxDateBR}).`
         );
       }
     }
 
-    const { data: service, error: sErr } = await supabase
-      .from("services")
-      .select("id, price, home_price_extra, active, duration_minutes, buffer_minutes")
-      .eq("id", service_id)
-      .eq("tenant_id", tenant_id)
-      .single();
+    // ── Sanitização e validação dos serviços (principal + adicionais opcionais) ──
+    const rawAdditionalIds: string[] = Array.isArray(additional_service_ids)
+      ? Array.from(
+        new Set(
+          additional_service_ids
+            .filter((id: any) => typeof id === "string" && id.trim().length > 0 && id.trim() !== String(service_id))
+            .map((id: string) => id.trim())
+        )
+      )
+      : [];
 
-    if (sErr || !service) throw new Error("Invalid service.");
-    if (!service.active) throw new Error("Service is not active.");
-
-    let travel_fee = 0;
-    let resolvedProColor: string | null = null;
-
-    if (booking_mode === "home") {
-      if (!professional_id || professional_id === "any") {
-        throw new Error("Para atendimento a domicílio, escolha um profissional específico.");
+    if (rawAdditionalIds.length > 0) {
+      if (tenantSettings?.allow_multiple_services !== true) {
+        throw new Error("Este estabelecimento não permite múltiplos serviços no mesmo agendamento.");
       }
-
-      const { data: professional, error: pErr } = await supabase
-        .from("professionals")
-        .select("id, offers_home_service, max_home_distance_km, home_fee, home_fee_type, home_fee_per_km, active, agenda_color")
-        .eq("id", professional_id)
-        .eq("tenant_id", tenant_id)
-        .single();
-
-      if (pErr || !professional) throw new Error("Invalid professional.");
-      if (!professional.active) throw new Error("Professional is not active.");
-      if (!professional.offers_home_service) throw new Error("Este profissional não realiza atendimentos a domicílio.");
-      resolvedProColor = professional.agenda_color || null;
-
-      if (!client_lat || !client_lng) {
-        throw new Error("Coordenadas do cliente são obrigatórias para atendimento a domicílio.");
-      }
-
-      if (!tenantSettings || !tenantSettings.latitude || !tenantSettings.longitude) {
-        throw new Error("O salão não possui coordenadas configuradas para calcular a distância.");
-      }
-
-      const distanceKm = haversineKm(
-        { lat: client_lat, lng: client_lng },
-        { lat: tenantSettings.latitude, lng: tenantSettings.longitude }
-      );
-
-      const proRadius = professional.max_home_distance_km != null ? Number(professional.max_home_distance_km) : 0;
-
-      if (distanceKm > proRadius + 2.5) {
-        throw new Error("A distância solicitada excede o limite de cobertura do profissional.");
-      }
-
-      if (professional.home_fee_type === "per_km") {
-        travel_fee = (professional.home_fee_per_km || 0) * distanceKm;
-      } else {
-        travel_fee = professional.home_fee || 0;
-      }
-    } else {
-      if (professional_id && professional_id !== "any") {
-        const { data: professional, error: pErr } = await supabase
-          .from("professionals")
-          .select("id, active, agenda_color")
-          .eq("id", professional_id)
-          .eq("tenant_id", tenant_id)
-          .single();
-
-        if (pErr || !professional || !professional.active) throw new Error("Invalid or inactive professional.");
-        resolvedProColor = professional.agenda_color || null;
+      if (rawAdditionalIds.length > 5) {
+        throw new Error("É possível adicionar no máximo 5 serviços extras por agendamento.");
       }
     }
 
-    // ── Validação rigorosa de bloqueios e colisões no backend ─────────────────
-    const bookingStart = scheduledDate;
-    const durationMinutesTotal = (service.duration_minutes ?? 30) + (service.buffer_minutes ?? 0);
-    const bookingEnd = new Date(bookingStart.getTime() + durationMinutesTotal * 60 * 1000);
-    const targetProId = professional_id && professional_id !== "any" ? professional_id : null;
+    const orderedServiceIds = [String(service_id), ...rawAdditionalIds];
+    const { data: fetchedServices, error: sErr } = await supabase
+      .from("services")
+      .select("id, name, price, home_price_extra, active, duration_minutes, buffer_minutes, service_mode")
+      .in("id", orderedServiceIds)
+      .eq("tenant_id", tenant_id);
 
-    // 0. Valida horário especial (prioridade total no período) ou jornada padrão do salão
+    if (sErr || !fetchedServices) throw new Error("Serviço inválido.");
+
+    const serviceMap = new Map<string, any>();
+    for (const s of fetchedServices) {
+      serviceMap.set(s.id, s);
+    }
+
+    const orderedServices: any[] = [];
+    for (const sid of orderedServiceIds) {
+      const svc = serviceMap.get(sid);
+      if (!svc) {
+        throw new Error(
+          sid === String(service_id)
+            ? "Serviço selecionado não encontrado."
+            : "Um dos serviços adicionais selecionados não está mais disponível."
+        );
+      }
+      if (svc.active === false) {
+        throw new Error(`O serviço "${svc.name}" não está ativo no momento.`);
+      }
+      if (booking_mode === "home" && svc.service_mode === "instore") {
+        throw new Error(`O serviço "${svc.name}" está disponível apenas no estabelecimento.`);
+      }
+      orderedServices.push(svc);
+    }
+
+    const isMultiService = orderedServices.length > 1;
+
+    // Duração consolidada sequencial (soma durações + buffers intermediários entre serviços; último buffer fica em buffer_minutes)
+    const intermediateBufferMinutes = orderedServices
+      .slice(0, -1)
+      .reduce((sum, s) => sum + Number(s.buffer_minutes || 0), 0);
+    const totalServiceDuration =
+      orderedServices.reduce((sum, s) => sum + (Number(s.duration_minutes) || 30), 0) +
+      intermediateBufferMinutes;
+    const finalBufferMinutes = Number(orderedServices[orderedServices.length - 1]?.buffer_minutes || 0);
+    const durationMinutesTotal = totalServiceDuration + finalBufferMinutes;
+
+    const bookingStart = scheduledDate;
+    const bookingEnd = new Date(bookingStart.getTime() + durationMinutesTotal * 60 * 1000);
     const bookingDateKey = getSaoPauloDateKey(bookingStart);
     const bookingWeekday = new Date(`${bookingDateKey}T12:00:00Z`).getUTCDay();
     const startMinOfDay = getSaoPauloMinutesOfDay(bookingStart);
     const endMinOfDay = startMinOfDay + durationMinutesTotal;
 
+    // 0. Valida horário especial (prioridade total no período) ou jornada padrão do salão
     const { data: activeSpecialPeriods } = await supabase
       .from("special_business_hours")
       .select("id, name, start_date, end_date, days_config")
@@ -289,27 +311,45 @@ serve(async (req) => {
       .gte("end_date", bookingDateKey)
       .limit(1);
 
-    if (activeSpecialPeriods && activeSpecialPeriods.length > 0) {
-      const sp = activeSpecialPeriods[0];
+    let effectiveSalonOpenMin = 0;
+    let effectiveSalonCloseMin = 24 * 60;
+    let effectiveSalonLunchStart: number | null = null;
+    let effectiveSalonLunchEnd: number | null = null;
+    const hasActiveSpecialPeriod = Boolean(activeSpecialPeriods && activeSpecialPeriods.length > 0);
+
+    if (hasActiveSpecialPeriod) {
+      const sp = activeSpecialPeriods![0];
       const daysArr = Array.isArray(sp.days_config)
         ? sp.days_config
         : typeof sp.days_config === "string"
-        ? JSON.parse(sp.days_config)
-        : [];
+          ? JSON.parse(sp.days_config)
+          : [];
       const dayCfg = daysArr.find((d: any) => Number(d.weekday) === bookingWeekday);
       if (!dayCfg || !dayCfg.is_open) {
         throw new Error("O estabelecimento não estará aberto nesta data conforme o horário especial configurado.");
       }
-      const openMin = parseTimeToMinutes(dayCfg.open_time, 0, false);
-      const closeMin = parseTimeToMinutes(dayCfg.close_time, 24 * 60, true);
-      if (startMinOfDay < openMin || endMinOfDay > closeMin) {
-        throw new Error("O horário selecionado está fora do horário especial de funcionamento deste dia.");
+      effectiveSalonOpenMin = parseTimeToMinutes(dayCfg.open_time, 0, false);
+      effectiveSalonCloseMin = parseTimeToMinutes(dayCfg.close_time, 24 * 60, true);
+      if (startMinOfDay < effectiveSalonOpenMin || endMinOfDay > effectiveSalonCloseMin) {
+        throw new Error(
+          isMultiService
+            ? "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
+            : "O horário selecionado está fora do horário especial de funcionamento deste dia."
+        );
       }
       if (dayCfg.lunch_start && dayCfg.lunch_end) {
         const lStart = parseTimeToMinutes(dayCfg.lunch_start, -1, false);
         const lEnd = parseTimeToMinutes(dayCfg.lunch_end, -1, false);
-        if (lStart >= 0 && lEnd > lStart && startMinOfDay < lEnd && endMinOfDay > lStart) {
-          throw new Error("O horário selecionado coincide com o intervalo de almoço do horário especial.");
+        if (lStart >= 0 && lEnd > lStart) {
+          effectiveSalonLunchStart = lStart;
+          effectiveSalonLunchEnd = lEnd;
+          if (startMinOfDay < lEnd && endMinOfDay > lStart) {
+            throw new Error(
+              isMultiService
+                ? "Essa combinação coincide com o intervalo de almoço. Escolha outro horário ou remova o serviço adicional."
+                : "O horário selecionado coincide com o intervalo de almoço do horário especial."
+            );
+          }
         }
       }
     } else {
@@ -324,50 +364,35 @@ serve(async (req) => {
         if (!stdDay.is_open) {
           throw new Error("O estabelecimento está fechado neste dia da semana.");
         }
-        const openMin = parseTimeToMinutes(stdDay.open_time, 0, false);
-        const closeMin = parseTimeToMinutes(stdDay.close_time, 24 * 60, true);
-        if (startMinOfDay < openMin || endMinOfDay > closeMin) {
-          throw new Error("O horário selecionado está fora do expediente de funcionamento.");
+        effectiveSalonOpenMin = parseTimeToMinutes(stdDay.open_time, 0, false);
+        effectiveSalonCloseMin = parseTimeToMinutes(stdDay.close_time, 24 * 60, true);
+        if (startMinOfDay < effectiveSalonOpenMin || endMinOfDay > effectiveSalonCloseMin) {
+          throw new Error(
+            isMultiService
+              ? "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
+              : "O horário selecionado está fora do expediente de funcionamento."
+          );
         }
         if (stdDay.lunch_start && stdDay.lunch_end) {
-          const lStart = parseTimeToMinutes(stdDay.lunch_start, -1);
-          const lEnd = parseTimeToMinutes(stdDay.lunch_end, -1);
-          if (lStart >= 0 && lEnd > lStart && startMinOfDay < lEnd && endMinOfDay > lStart) {
-            throw new Error("O horário selecionado coincide com o intervalo de almoço do estabelecimento.");
+          const lStart = parseTimeToMinutes(stdDay.lunch_start, -1, false);
+          const lEnd = parseTimeToMinutes(stdDay.lunch_end, -1, false);
+          if (lStart >= 0 && lEnd > lStart) {
+            effectiveSalonLunchStart = lStart;
+            effectiveSalonLunchEnd = lEnd;
+            if (startMinOfDay < lEnd && endMinOfDay > lStart) {
+              throw new Error(
+                isMultiService
+                  ? "Essa combinação coincide com o intervalo de almoço. Escolha outro horário ou remova o serviço adicional."
+                  : "O horário selecionado coincide com o intervalo de almoço do estabelecimento."
+              );
+            }
           }
         }
       }
     }
 
-    // 1. Valida se o profissional ou o salão possui bloqueio ativo no intervalo
-    let blockQuery = supabase
-      .from("professional_blocked_times")
-      .select("id")
-      .eq("tenant_id", tenant_id)
-      .lt("starts_at", bookingEnd.toISOString())
-      .gt("ends_at", bookingStart.toISOString());
-
-    if (targetProId) {
-      blockQuery = blockQuery.or(`professional_id.eq.${targetProId},professional_id.is.null`);
-    }
-
-    const { data: activeBlocks } = await blockQuery.limit(1);
-    if (activeBlocks && activeBlocks.length > 0) {
-      throw new Error("Este horário ou dia está bloqueado para agendamentos. Por favor, escolha outro horário.");
-    }
-
-    const serviceHomeExtra = booking_mode === "home" ? (service.home_price_extra || 0) : 0;
-    const amount_total = Number(((service.price || 0) + serviceHomeExtra + travel_fee).toFixed(2));
-    const depositPct = (tenantSettings?.deposit_percentage ?? 50) / 100;
-
-    let amount_paid = 0;
-    if (payment_scope === "full" && payment_method !== "cash") {
-      amount_paid = amount_total;
-    } else if (payment_scope === "partial" && payment_method !== "cash") {
-      amount_paid = Number((amount_total * depositPct).toFixed(2));
-    }
-
-    let customerId = null;
+    // ── Validar cliente & telefone ANTES de limpar rascunhos/checar colisão ──
+    let customerId: string | null = null;
     let cleanPhone = (customer.phone || "").replace(/\D/g, "");
     const VALID_BR_DDDS = new Set([
       "11", "12", "13", "14", "15", "16", "17", "18", "19",
@@ -434,8 +459,7 @@ serve(async (req) => {
       customerId = newCustomer.id;
     }
 
-    // Limpar rascunhos pendentes abandonados ANTES da checagem de colisão
-    // (mesmo cliente retentando pagamento no 4G ou rascunhos online > 15 min sem pagamento)
+    // Limpar rascunhos pendentes abandonados ANTES da checagem de colisão e resolução de profissional
     const fifteenMinAgoMs = Date.now() - 15 * 60 * 1000;
     const fifteenMinAgo = new Date(fifteenMinAgoMs).toISOString();
     try {
@@ -466,19 +490,112 @@ serve(async (req) => {
       // Non-blocking cleanup
     }
 
-    // 2. Valida se já existe agendamento ativo concorrente no mesmo intervalo
-    if (targetProId) {
-      const searchWindowStart = new Date(bookingStart.getTime() - 240 * 60 * 1000).toISOString();
-      const { data: existingBookings } = await supabase
-        .from("bookings")
-        .select("id, customer_id, scheduled_at, duration_minutes, buffer_minutes, status, payment_mode, created_at")
+    // ── Carregar profissionais, vínculos de serviço, jornada individual, bloqueios e reservas concorrentes ──
+    const searchWindowStart = new Date(bookingStart.getTime() - 480 * 60 * 1000).toISOString();
+    const [
+      { data: allPros },
+      { data: proServicesRows },
+      { data: proWorkingRows },
+      { data: activeBlocksRows },
+      { data: activeBookingsRows },
+    ] = await Promise.all([
+      supabase
+        .from("professionals")
+        .select("id, name, active, status, agenda_color, offers_home_service, max_home_distance_km, home_fee, home_fee_type, home_fee_per_km")
+        .eq("tenant_id", tenant_id),
+      supabase
+        .from("professional_services")
+        .select("professional_id, service_id")
+        .eq("tenant_id", tenant_id),
+      supabase
+        .from("professional_working_hours")
+        .select("professional_id, weekday, is_working, open_time, close_time, lunch_start, lunch_end")
         .eq("tenant_id", tenant_id)
-        .eq("professional_id", targetProId)
+        .eq("weekday", bookingWeekday),
+      supabase
+        .from("professional_blocked_times")
+        .select("id, professional_id, starts_at, ends_at")
+        .eq("tenant_id", tenant_id)
+        .lt("starts_at", bookingEnd.toISOString())
+        .gt("ends_at", bookingStart.toISOString()),
+      supabase
+        .from("bookings")
+        .select("id, customer_id, professional_id, scheduled_at, duration_minutes, buffer_minutes, status, payment_mode, created_at")
+        .eq("tenant_id", tenant_id)
         .in("status", ["confirmed", "pending", "arrived", "in_progress"])
         .lt("scheduled_at", bookingEnd.toISOString())
-        .gt("scheduled_at", searchWindowStart);
+        .gt("scheduled_at", searchWindowStart),
+    ]);
 
-      const hasCollision = (existingBookings || []).some((b: any) => {
+    const activePros = (allPros || []).filter(
+      (p: any) => p.active !== false && (!p.status || p.status === "active")
+    );
+
+    const evaluateProfessional = (pro: any): string | null => {
+      // 1. Vínculo professional_services (se o profissional tem mapeamento, deve executar TODOS os serviços escolhidos)
+      const linkedIds = (proServicesRows || [])
+        .filter((ps: any) => ps.professional_id === pro.id)
+        .map((ps: any) => ps.service_id);
+      if (linkedIds.length > 0) {
+        const missing = orderedServices.find((svc) => !linkedIds.includes(svc.id));
+        if (missing) {
+          return `O profissional selecionado não realiza o serviço "${missing.name}".`;
+        }
+      }
+
+      // 2. Jornada individual do profissional (quando não houver período especial sobrescrevendo)
+      if (!hasActiveSpecialPeriod) {
+        const ph = (proWorkingRows || []).find((h: any) => h.professional_id === pro.id);
+        if (ph) {
+          if (ph.is_working === false) {
+            return "O profissional selecionado não atende neste dia.";
+          }
+          const proOpen = ph.open_time
+            ? parseTimeToMinutes(ph.open_time, effectiveSalonOpenMin, false)
+            : effectiveSalonOpenMin;
+          const proClose = ph.close_time
+            ? parseTimeToMinutes(ph.close_time, effectiveSalonCloseMin, true)
+            : effectiveSalonCloseMin;
+
+          if (startMinOfDay < proOpen || endMinOfDay > proClose) {
+            return isMultiService
+              ? "Essa combinação ultrapassa o horário de atendimento do profissional. Escolha outro horário ou remova o serviço adicional."
+              : "O horário selecionado está fora da jornada do profissional.";
+          }
+
+          const proLunchStart = ph.lunch_start
+            ? parseTimeToMinutes(ph.lunch_start, -1, false)
+            : effectiveSalonLunchStart;
+          const proLunchEnd = ph.lunch_end
+            ? parseTimeToMinutes(ph.lunch_end, -1, false)
+            : effectiveSalonLunchEnd;
+
+          if (
+            proLunchStart !== null &&
+            proLunchEnd !== null &&
+            proLunchStart >= 0 &&
+            proLunchEnd > proLunchStart &&
+            startMinOfDay < proLunchEnd &&
+            endMinOfDay > proLunchStart
+          ) {
+            return isMultiService
+              ? "Essa combinação coincide com o intervalo do profissional. Escolha outro horário ou remova o serviço adicional."
+              : "O horário selecionado coincide com o intervalo do profissional.";
+          }
+        }
+      }
+
+      // 3. Bloqueios manuais (do profissional ou do salão inteiro)
+      const hasBlock = (activeBlocksRows || []).some(
+        (blk: any) => blk.professional_id === null || blk.professional_id === pro.id
+      );
+      if (hasBlock) {
+        return "Este horário ou dia está bloqueado para agendamentos. Por favor, escolha outro horário.";
+      }
+
+      // 4. Conflito com agendamentos existentes
+      const hasCollision = (activeBookingsRows || []).some((b: any) => {
+        if (b.professional_id !== pro.id) return false;
         if (
           b.status === "pending" &&
           b.payment_mode !== "local" &&
@@ -494,8 +611,135 @@ serve(async (req) => {
       });
 
       if (hasCollision) {
-        throw new Error("Este horário acabou de ser preenchido por outro cliente. Por favor, escolha outro horário.");
+        return isMultiService
+          ? "Já existe outro agendamento no horário dos serviços adicionais. Escolha outro horário ou remova o serviço adicional."
+          : "Este horário acabou de ser preenchido por outro cliente. Por favor, escolha outro horário.";
       }
+
+      return null;
+    };
+
+    let selectedProfessional: any = null;
+    let travel_fee = 0;
+
+    if (booking_mode === "home") {
+      if (!professional_id || professional_id === "any") {
+        throw new Error("Para atendimento a domicílio, escolha um profissional específico.");
+      }
+
+      selectedProfessional = activePros.find((p: any) => p.id === professional_id);
+      if (!selectedProfessional) throw new Error("Profissional inválido ou inativo.");
+      if (!selectedProfessional.offers_home_service) {
+        throw new Error("Este profissional não realiza atendimentos a domicílio.");
+      }
+
+      if (!client_lat || !client_lng) {
+        throw new Error("Coordenadas do cliente são obrigatórias para atendimento a domicílio.");
+      }
+      if (!tenantSettings || !tenantSettings.latitude || !tenantSettings.longitude) {
+        throw new Error("O salão não possui coordenadas configuradas para calcular a distância.");
+      }
+
+      const distanceKm = haversineKm(
+        { lat: client_lat, lng: client_lng },
+        { lat: tenantSettings.latitude, lng: tenantSettings.longitude }
+      );
+      const proRadius =
+        selectedProfessional.max_home_distance_km != null
+          ? Number(selectedProfessional.max_home_distance_km)
+          : 0;
+
+      if (distanceKm > proRadius + 2.5) {
+        throw new Error("A distância solicitada excede o limite de cobertura do profissional.");
+      }
+
+      if (selectedProfessional.home_fee_type === "per_km") {
+        travel_fee = (selectedProfessional.home_fee_per_km || 0) * distanceKm;
+      } else {
+        travel_fee = selectedProfessional.home_fee || 0;
+      }
+
+      const err = evaluateProfessional(selectedProfessional);
+      if (err) {
+        if (cleanIdempotencyKey) {
+          const { data: raceBooking } = await supabase
+            .from("bookings")
+            .select("id, order_number, amount_total, amount_paid, duration_minutes, buffer_minutes")
+            .eq("tenant_id", tenant_id)
+            .eq("idempotency_key", cleanIdempotencyKey)
+            .not("status", "in", "(canceled,no_show)")
+            .maybeSingle();
+          if (raceBooking) {
+            return new Response(
+              JSON.stringify({ success: true, deduplicated: true, booking: raceBooking }),
+              { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        }
+        throw new Error(err);
+      }
+    } else if (professional_id && professional_id !== "any") {
+      selectedProfessional = activePros.find((p: any) => p.id === professional_id);
+      if (!selectedProfessional) throw new Error("Profissional inválido ou inativo.");
+      const err = evaluateProfessional(selectedProfessional);
+      if (err) {
+        if (cleanIdempotencyKey) {
+          const { data: raceBooking } = await supabase
+            .from("bookings")
+            .select("id, order_number, amount_total, amount_paid, duration_minutes, buffer_minutes")
+            .eq("tenant_id", tenant_id)
+            .eq("idempotency_key", cleanIdempotencyKey)
+            .not("status", "in", "(canceled,no_show)")
+            .maybeSingle();
+          if (raceBooking) {
+            return new Response(
+              JSON.stringify({ success: true, deduplicated: true, booking: raceBooking }),
+              { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        }
+        throw new Error(err);
+      }
+    } else {
+      // "Qualquer profissional": escolhe automaticamente um profissional livre capaz de fazer TODOS os serviços em sequência
+      if (activePros.length > 0) {
+        const eligiblePros = activePros.filter((pro: any) => evaluateProfessional(pro) === null);
+        if (eligiblePros.length === 0) {
+          const firstReason = evaluateProfessional(activePros[0]);
+          throw new Error(
+            firstReason ||
+            "Nenhum profissional disponível para realizar todos os serviços selecionados neste horário."
+          );
+        }
+        selectedProfessional = eligiblePros[0];
+      } else {
+        // Salão sem profissional cadastrado: ainda checa bloqueios gerais do salão
+        const hasSalonBlock = (activeBlocksRows || []).some((blk: any) => blk.professional_id === null);
+        if (hasSalonBlock) {
+          throw new Error("Este horário ou dia está bloqueado para agendamentos. Por favor, escolha outro horário.");
+        }
+      }
+    }
+
+    const resolvedProId = selectedProfessional?.id ?? null;
+    const resolvedProColor = selectedProfessional?.agenda_color || null;
+
+    // ── Cálculo financeiro exclusivamente no servidor (nunca confia em valores do frontend) ──
+    const servicesSubtotal = orderedServices.reduce(
+      (sum, svc) =>
+        sum +
+        Number(svc.price || 0) +
+        (booking_mode === "home" ? Number(svc.home_price_extra || 0) : 0),
+      0
+    );
+    const amount_total = Number((servicesSubtotal + travel_fee).toFixed(2));
+    const depositPct = (tenantSettings?.deposit_percentage ?? 50) / 100;
+
+    let amount_paid = 0;
+    if (payment_scope === "full" && payment_method !== "cash") {
+      amount_paid = amount_total;
+    } else if (payment_scope === "partial" && payment_method !== "cash") {
+      amount_paid = Number((amount_total * depositPct).toFixed(2));
     }
 
     const code = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -514,12 +758,12 @@ serve(async (req) => {
         {
           tenant_id: tenant_id,
           customer_id: customerId,
-          professional_id: professional_id === "any" ? null : professional_id,
+          professional_id: resolvedProId,
           service_id: service_id,
           order_number: code,
           scheduled_at: scheduled_at,
-          duration_minutes: service.duration_minutes ?? 30,
-          buffer_minutes: service.buffer_minutes ?? 0,
+          duration_minutes: totalServiceDuration,
+          buffer_minutes: finalBufferMinutes,
           pro_color: resolvedProColor,
           status: isOnlinePending ? "pending" : "confirmed",
           confirmation_status: "pending",
@@ -534,7 +778,7 @@ serve(async (req) => {
                 : "local",
           amount_paid: amount_paid,
           amount_total: amount_total,
-          amount_due: isOnlinePending ? amount_total : amount_total,
+          amount_due: amount_total,
           notes: customer_notes,
           access_code: accessCode,
           service_location: booking_mode,
@@ -542,22 +786,86 @@ serve(async (req) => {
           client_lat: booking_mode === "home" ? client_lat : null,
           client_lng: booking_mode === "home" ? client_lng : null,
           travel_fee: booking_mode === "home" ? travel_fee : 0,
+          idempotency_key: cleanIdempotencyKey,
         },
       ])
-      .select("id, order_number, amount_total")
+      .select("id, order_number, amount_total, amount_paid, duration_minutes, buffer_minutes")
       .single();
 
-    if (bErr) throw bErr;
+    if (bErr) {
+      // Idempotência sob concorrência: mesmo que o trigger de conflito ou índice único dispare antes na 2ª requisição paralela
+      if (cleanIdempotencyKey) {
+        const { data: raceBooking } = await supabase
+          .from("bookings")
+          .select("id, order_number, amount_total, amount_paid, duration_minutes, buffer_minutes")
+          .eq("tenant_id", tenant_id)
+          .eq("idempotency_key", cleanIdempotencyKey)
+          .not("status", "in", "(canceled,no_show)")
+          .maybeSingle();
+        if (raceBooking) {
+          return new Response(
+            JSON.stringify({ success: true, deduplicated: true, booking: raceBooking }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
+      throw bErr;
+    }
+
+    // Inserir itens normalizados em booking_services
+    const bookingServiceRows = orderedServices.map((svc, idx) => ({
+      tenant_id: tenant_id,
+      booking_id: newBooking.id,
+      service_id: svc.id,
+      service_name: svc.name || "Serviço",
+      price: Number(svc.price || 0),
+      home_price_extra: booking_mode === "home" ? Number(svc.home_price_extra || 0) : 0,
+      duration_minutes: Number(svc.duration_minutes) || 30,
+      buffer_minutes: Number(svc.buffer_minutes || 0),
+      sort_order: idx,
+      is_primary: idx === 0,
+    }));
+
+    const { error: bsErr } = await supabase.from("booking_services").insert(bookingServiceRows);
+    if (bsErr) {
+      // Rollback limpo para nunca deixar booking sem seus itens
+      await supabase.from("bookings").delete().eq("id", newBooking.id);
+      throw new Error("Erro ao registrar os serviços do agendamento. Tente novamente.");
+    }
+
+    // Atualiza texto da notificação do sino em agendamentos locais com múltiplos serviços
+    if (!isOnlinePending && isMultiService && newBooking?.id) {
+      const multiLabel = orderedServices.map((s) => s.name).join(" + ");
+      const primaryName = orderedServices[0]?.name || "Serviço";
+      try {
+        const { data: notifRow } = await supabase
+          .from("notifications")
+          .select("id, description")
+          .eq("booking_id", newBooking.id)
+          .eq("type", "booking_new")
+          .maybeSingle();
+        if (notifRow?.id && typeof notifRow.description === "string") {
+          const updatedDesc = notifRow.description.replace(primaryName, multiLabel);
+          await supabase
+            .from("notifications")
+            .update({ description: updatedDesc })
+            .eq("id", notifRow.id);
+        }
+      } catch (_) { }
+    }
 
     // Dispara Web Push apenas se o agendamento já nasceu confirmado (pagamento local)
     if (!isOnlinePending && newBooking?.id) {
-      await dispatchBookingPushEvent(supabase, newBooking.id, "booking_new").catch(() => {});
+      await dispatchBookingPushEvent(supabase, newBooking.id, "booking_new").catch(() => { });
     }
 
     return new Response(
       JSON.stringify({
         success: true,
-        booking: newBooking,
+        booking: {
+          ...newBooking,
+          booking_services: bookingServiceRows,
+        },
       }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

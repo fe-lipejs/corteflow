@@ -25,7 +25,7 @@ serve(async (req) => {
 
     const { data: booking } = await supabase
       .from('bookings')
-      .select('*, tenants(name), services(name, price)')
+      .select('*, tenants(name), services(name, price), booking_services(service_name, sort_order)')
       .eq('id', bookingId)
       .single();
 
@@ -60,7 +60,13 @@ serve(async (req) => {
         ? rawFeeBRL
         : 0;
 
-    const serviceName = (booking.services as any)?.name || 'Serviço';
+    const bsItems = Array.isArray((booking as any).booking_services)
+      ? [...(booking as any).booking_services].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      : [];
+    const serviceName =
+      bsItems.length > 0
+        ? bsItems.map((i: any) => i.service_name).filter(Boolean).join(' + ')
+        : (booking.services as any)?.name || 'Serviço';
     const salonName = (booking.tenants as any)?.name || 'Salão';
     const description = booking.payment_mode === 'deposit'
       ? `Sinal/Entrada (R$ ${booking.amount_paid} de R$ ${amountTotal}) - ${serviceName}`

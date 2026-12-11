@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import { Check, AlertTriangle, Loader2, X, CheckCircle2 } from 'lucide-react';
 import { getBookingConfirmationInfo } from '../../../lib/bookingConfirmation';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 import { WhatsAppSvgIcon } from './BookingMetaIcons';
 import { useLockBodyScroll } from '../../../hooks/useLockBodyScroll';
 
@@ -27,7 +28,7 @@ export default function BookingConfirmationModal({
 
   const confInfo = getBookingConfirmationInfo(booking);
   const customerName = booking?.customer?.name || booking?.customers?.name || 'Cliente';
-  const serviceName = booking?.service?.name || booking?.services?.name || 'Serviço';
+  const serviceName = formatBookingServicesLabel(booking, booking?.service?.name || booking?.services?.name || 'Serviço');
   const scheduledDate = booking?.scheduled_at ? new Date(booking.scheduled_at) : null;
 
   const dateTimeStr =

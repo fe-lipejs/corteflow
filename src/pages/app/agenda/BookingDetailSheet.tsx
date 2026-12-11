@@ -23,6 +23,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../integrations/supabase/client';
 import { useAuth } from '../../../contexts/AuthContext';
 import { getBookingConfirmationInfo } from '../../../lib/bookingConfirmation';
+import { getBookingServiceItems, formatBookingServicesLabel, formatDurationCompact } from '../../../lib/bookingServices';
 import { BookingMetaIcons, WhatsAppSvgIcon } from './BookingMetaIcons';
 import { useLockBodyScroll } from '../../../hooks/useLockBodyScroll';
 
@@ -66,8 +67,10 @@ export default function BookingDetailSheet({
   const confInfo = getBookingConfirmationInfo(booking);
 
   const scheduledAt = new Date(booking.scheduled_at);
+  const serviceItems = getBookingServiceItems(booking);
   const durationMins = booking.duration_minutes || booking.service?.duration_minutes || 30;
   const endTime = new Date(scheduledAt.getTime() + durationMins * 60 * 1000);
+  const servicesLabel = formatBookingServicesLabel(booking, '—');
 
   const isFinished =
     booking.status === 'completed' || booking.status === 'canceled' || booking.status === 'no_show';
@@ -79,7 +82,7 @@ export default function BookingDetailSheet({
       const { data, error } = await supabase
         .from('bookings')
         .select(
-          'id, scheduled_at, amount_total, amount_paid, status, payment_mode, payment_status, services(id, name), professionals(id, name, photo_url)'
+          'id, scheduled_at, amount_total, amount_paid, status, payment_mode, payment_status, services(id, name), booking_services(service_name, sort_order), professionals(id, name, photo_url)'
         )
         .eq('customer_id', booking.customer_id)
         .neq('id', booking.id)
@@ -115,8 +118,17 @@ export default function BookingDetailSheet({
 
     const serviceCounts: Record<string, number> = {};
     allPastBookings.forEach((b: any) => {
-      const svcName = b.services?.name;
-      if (svcName) serviceCounts[svcName] = (serviceCounts[svcName] || 0) + 1;
+      const bsList = Array.isArray(b.booking_services) ? b.booking_services : [];
+      if (bsList.length > 0) {
+        bsList.forEach((bs: any) => {
+          if (bs?.service_name) {
+            serviceCounts[bs.service_name] = (serviceCounts[bs.service_name] || 0) + 1;
+          }
+        });
+      } else {
+        const svcName = b.services?.name;
+        if (svcName) serviceCounts[svcName] = (serviceCounts[svcName] || 0) + 1;
+      }
     });
     const frequentServices = Object.entries(serviceCounts)
       .sort((a, b) => b[1] - a[1])
@@ -408,11 +420,12 @@ export default function BookingDetailSheet({
               },
               {
                 icon: Scissors,
-                label: 'Serviço',
-                value: booking.service?.name ?? '—',
-                sub: `${durationMins} min ${booking.buffer_minutes > 0 ? `+ ${booking.buffer_minutes} min buffer` : ''}`,
+                label: serviceItems.length > 1 ? `Serviços (${serviceItems.length})` : 'Serviço',
+                value: servicesLabel,
+                sub: `${formatDurationCompact(durationMins)}${booking.buffer_minutes > 0 ? ` + ${booking.buffer_minutes} min buffer` : ''}`,
                 photo: null,
                 color: null,
+                serviceBreakdown: serviceItems.length > 1 ? serviceItems : null,
               },
               {
                 icon: User,
@@ -511,6 +524,31 @@ export default function BookingDetailSheet({
                     >
                       {item.sub}
                     </p>
+                  )}
+                  {(item as any).serviceBreakdown && (
+                    <div className="mt-2.5 pt-2.5 border-t space-y-1.5" style={{ borderColor: 'var(--theme-border)' }}>
+                      {(() => {
+                        let cursorMs = scheduledAt.getTime();
+                        return ((item as any).serviceBreakdown as typeof serviceItems).map((si, sIdx) => {
+                          const sStart = new Date(cursorMs);
+                          const sEnd = new Date(cursorMs + (si.duration_minutes || 30) * 60000);
+                          cursorMs = sEnd.getTime();
+                          return (
+                            <div key={`${si.service_id}-${sIdx}`} className="flex items-center justify-between gap-3 text-xs">
+                              <span className="truncate" style={{ color: 'var(--theme-text-primary)' }}>
+                                <span className="font-semibold opacity-70 tabular-nums mr-1.5">
+                                  {format(sStart, 'HH:mm')}–{format(sEnd, 'HH:mm')}
+                                </span>
+                                {si.service_name}
+                              </span>
+                              <span className="font-bold shrink-0 tabular-nums" style={{ color: 'var(--theme-text-secondary)' }}>
+                                {fmt.format(si.price || 0)}
+                              </span>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
                   )}
                 </div>
               </div>
@@ -674,7 +712,7 @@ export default function BookingDetailSheet({
                                 className="text-sm font-bold truncate"
                                 style={{ color: 'var(--theme-text-primary)' }}
                               >
-                                {pb.services?.name}
+                                {formatBookingServicesLabel(pb, pb.services?.name || 'Serviço')}
                               </p>
                               <p
                                 className="text-[11px] mt-0.5 opacity-75"

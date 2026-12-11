@@ -257,6 +257,60 @@ serve(async (req) => {
       }
     }
 
+    // 4.1 Validar vínculo de serviços e jornada individual do profissional (quando não houver período especial)
+    if (finalProId) {
+      const [{ data: bookingItems }, { data: proServicesRows }, { data: proWorkRow }] = await Promise.all([
+        supabase
+          .from('booking_services')
+          .select('service_id, service_name')
+          .eq('booking_id', booking.id),
+        supabase
+          .from('professional_services')
+          .select('service_id')
+          .eq('tenant_id', booking.tenant_id)
+          .eq('professional_id', finalProId),
+        supabase
+          .from('professional_working_hours')
+          .select('is_working, open_time, close_time, lunch_start, lunch_end')
+          .eq('tenant_id', booking.tenant_id)
+          .eq('professional_id', finalProId)
+          .eq('weekday', targetWeekday)
+          .maybeSingle(),
+      ]);
+
+      if (proServicesRows && proServicesRows.length > 0) {
+        const allowedSet = new Set(proServicesRows.map((r: any) => r.service_id));
+        const requiredIds =
+          bookingItems && bookingItems.length > 0
+            ? bookingItems.map((bi: any) => bi.service_id)
+            : booking.service_id
+            ? [booking.service_id]
+            : [];
+        const unsupported = requiredIds.find((sid: string) => !allowedSet.has(sid));
+        if (unsupported) {
+          throw new Error('O profissional escolhido não realiza todos os serviços deste agendamento.');
+        }
+      }
+
+      if ((!activeSpecialPeriods || activeSpecialPeriods.length === 0) && proWorkRow && actorType === 'client') {
+        if (proWorkRow.is_working === false) {
+          throw new Error('O profissional não atende neste dia da semana.');
+        }
+        const proOpen = parseTimeToMinutes(proWorkRow.open_time, 0, false);
+        const proClose = parseTimeToMinutes(proWorkRow.close_time, 24 * 60, true);
+        if (startMinOfDay < proOpen || endMinOfDay > proClose) {
+          throw new Error('O horário selecionado está fora da jornada do profissional.');
+        }
+        if (proWorkRow.lunch_start && proWorkRow.lunch_end) {
+          const plStart = parseTimeToMinutes(proWorkRow.lunch_start, -1, false);
+          const plEnd = parseTimeToMinutes(proWorkRow.lunch_end, -1, false);
+          if (plStart >= 0 && plEnd > plStart && startMinOfDay < plEnd && endMinOfDay > plStart) {
+            throw new Error('O horário selecionado coincide com o intervalo do profissional.');
+          }
+        }
+      }
+    }
+
     let blockQuery = supabase
       .from('professional_blocked_times')
       .select('id')

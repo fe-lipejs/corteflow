@@ -32,7 +32,12 @@ import {
 } from "lucide-react";
 import { format, addDays, startOfDay, endOfDay, differenceInCalendarDays } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
-import { generateAvailableSlots, resolveEffectiveBusinessHoursForDate } from "../../lib/availability";
+import {
+  generateAvailableSlots,
+  resolveEffectiveBusinessHoursForDate,
+  buildSequentialServiceSchedule,
+  validateMultiServiceSequenceAtTime,
+} from "../../lib/availability";
 import type { Slot } from "../../lib/availability";
 import {
   buildHorizonDateList,
@@ -587,6 +592,61 @@ export default function PublicStore() {
   }, []);
 
   const [selectedService, setSelectedService] = useState<any | null>(null);
+  const [additionalServices, setAdditionalServices] = useState<any[]>([]);
+  const [showAddServicePicker, setShowAddServicePicker] = useState(false);
+  const [addServiceFeedback, setAddServiceFeedback] = useState<string | null>(null);
+  const [addServiceSearch, setAddServiceSearch] = useState("");
+  const bookingAttemptKeyRef = useRef<string>("");
+
+  const allowMultipleServices = Boolean((settings as any)?.allow_multiple_services);
+
+  const selectedServicesList = useMemo(
+    () => (selectedService ? [selectedService, ...additionalServices] : []),
+    [selectedService, additionalServices]
+  );
+
+  const allServicesLabel = useMemo(
+    () => selectedServicesList.map((s: any) => s?.name).filter(Boolean).join(" + "),
+    [selectedServicesList]
+  );
+
+  const totalDurationMinutes = useMemo(() => {
+    const baseDur = selectedServicesList.reduce(
+      (sum: number, s: any) => sum + (Number(s?.duration_minutes) || 30),
+      0
+    );
+    const interBuffers = selectedServicesList
+      .slice(0, -1)
+      .reduce((sum: number, s: any) => sum + (Number(s?.buffer_minutes) || 0), 0);
+    return baseDur + interBuffers;
+  }, [selectedServicesList]);
+
+  // Limpa serviços adicionais se o serviço principal mudar ou se o salão desabilitar a opção
+  const prevPrimaryServiceIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const curId = selectedService?.id ?? null;
+    if (prevPrimaryServiceIdRef.current !== null && prevPrimaryServiceIdRef.current !== curId) {
+      setAdditionalServices([]);
+      setShowAddServicePicker(false);
+      setAddServiceFeedback(null);
+      setAddServiceSearch("");
+    }
+    prevPrimaryServiceIdRef.current = curId;
+  }, [selectedService?.id]);
+
+  useEffect(() => {
+    if (!allowMultipleServices && additionalServices.length > 0) {
+      setAdditionalServices([]);
+      setShowAddServicePicker(false);
+      setAddServiceFeedback(null);
+    }
+  }, [allowMultipleServices, additionalServices.length]);
+
+  useEffect(() => {
+    if (bookingMode === "home") {
+      setAdditionalServices((prev) => prev.filter((s: any) => s?.service_mode !== "instore"));
+    }
+  }, [bookingMode]);
 
   const maxHomeRadiusKm = useMemo(() => {
     let list = professionalsList.filter((p: any) => p.status === 'active' || p.active);
@@ -612,6 +672,21 @@ export default function PublicStore() {
   const [selectedPro, setSelectedPro] = useState<any | "any" | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
+
+  // Se o cliente voltar à Etapa 2 e escolher um profissional específico que não realiza algum serviço adicional, remove o extra incompatível
+  useEffect(() => {
+    if (!selectedPro || selectedPro === "any" || additionalServices.length === 0) return;
+    const proSvcs = storeData?.professionalServices || [];
+    const linkedIds = proSvcs
+      .filter((ps: any) => ps.professional_id === selectedPro.id)
+      .map((ps: any) => ps.service_id);
+    if (linkedIds.length === 0) return;
+    const allowedSet = new Set(linkedIds);
+    setAdditionalServices((prev) => {
+      const next = prev.filter((s: any) => allowedSet.has(s.id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [selectedPro, storeData?.professionalServices, additionalServices.length]);
 
   // Resolve os horários de funcionamento da semana de referência (hoje ou data selecionada)
   // para que o quadro "Horários de Funcionamento" na loja pública também exiba o Horário Especial ativo.
@@ -1093,12 +1168,19 @@ export default function PublicStore() {
     return selectedPro.home_fee || 0;
   })();
 
-  const serviceHomeExtra = bookingMode === 'home' ? (selectedService?.home_price_extra ?? 0) : 0;
-  const total = (selectedService?.price ?? 0) + serviceHomeExtra + travelFee;
+  const servicesPriceSubtotal = selectedServicesList.reduce(
+    (sum: number, s: any) => sum + Number(s?.price ?? 0),
+    0
+  );
+  const serviceHomeExtra =
+    bookingMode === "home"
+      ? selectedServicesList.reduce((sum: number, s: any) => sum + Number(s?.home_price_extra ?? 0), 0)
+      : 0;
+  const total = servicesPriceSubtotal + serviceHomeExtra + travelFee;
   const depositPct = (settings?.deposit_percentage ?? 50) / 100;
-  const amountPaid = paymentScope === "full" ? total : paymentScope === "partial" ? total * depositPct : 0;
+  const amountPaid = paymentScope === "full" ? total : paymentScope === "partial" ? Number((total * depositPct).toFixed(2)) : 0;
 
-  const amountDue = total - amountPaid;
+  const amountDue = Math.max(0, Number((total - amountPaid).toFixed(2)));
   const proName = selectedPro === "any" ? "Qualquer profissional" : selectedPro?.name ?? "";
 
   const allowedPaymentScopes = useMemo((): { key: PaymentScope; label: string; desc: string }[] => {
@@ -1197,18 +1279,24 @@ export default function PublicStore() {
       if (draft.timestamp && Date.now() - Number(draft.timestamp) > 45 * 60 * 1000) {
         try {
           sessionStorage.removeItem("raffros_pending_mp_checkout_v1");
-        } catch {}
+        } catch { }
         return;
       }
 
       try {
         sessionStorage.removeItem("raffros_pending_mp_checkout_v1");
-      } catch {}
+      } catch { }
 
       // Restaura as seleções do cliente na tela
       if (draft.serviceId) {
         const foundSvc = rawServicesList.find((s: any) => s.id === draft.serviceId);
         if (foundSvc) setSelectedService(foundSvc);
+      }
+      if (Array.isArray(draft.additionalServiceIds) && draft.additionalServiceIds.length > 0) {
+        const restoredExtras = draft.additionalServiceIds
+          .map((id: string) => rawServicesList.find((s: any) => s.id === id))
+          .filter(Boolean);
+        setAdditionalServices(restoredExtras);
       }
       if (draft.proId) {
         if (draft.proId === "any") {
@@ -1247,7 +1335,7 @@ export default function PublicStore() {
         }
         setErrorMsg(
           draft.failureNotice ||
-            "O pagamento não foi concluído no Mercado Pago. Nenhuma cobrança foi realizada — você pode tentar novamente ou escolher outra forma de pagamento."
+          "O pagamento não foi concluído no Mercado Pago. Nenhuma cobrança foi realizada — você pode tentar novamente ou escolher outra forma de pagamento."
         );
         return;
       }
@@ -1276,7 +1364,7 @@ export default function PublicStore() {
           setStep(4);
           setErrorMsg(
             confirmData?.error ||
-              "O pagamento não foi concluído no Mercado Pago. Nenhuma cobrança foi realizada — você pode tentar novamente ou escolher outra forma de pagamento."
+            "O pagamento não foi concluído no Mercado Pago. Nenhuma cobrança foi realizada — você pode tentar novamente ou escolher outra forma de pagamento."
           );
         }
       } catch {
@@ -1451,13 +1539,13 @@ export default function PublicStore() {
       selectedService,
       selectedPro === "any" ? "any" : selectedPro?.id ?? "any",
       availableProfessionals,
-      servicesList,
+      rawServicesList,
       businessHoursList,
       storeData?.professionalWorkingHours || [],
       mergedBlocked,
       mergedBookings,
       storeData?.professionalServices || [],
-      [selectedService],
+      selectedServicesList,
       bookingMode,
       (homeLocationData?.distanceKm ?? null),
       settings?.home_service_radius_km,
@@ -1466,9 +1554,10 @@ export default function PublicStore() {
   }, [
     selectedDate,
     selectedService,
+    selectedServicesList,
     selectedPro,
     availableProfessionals,
-    servicesList,
+    rawServicesList,
     businessHoursList,
     storeData,
     bookingMode,
@@ -1477,6 +1566,147 @@ export default function PublicStore() {
     maxAdvanceDays,
     farFutureDayData,
   ]);
+
+  const sequentialSchedule = useMemo(() => {
+    if (!selectedDate || !selectedTime || selectedServicesList.length === 0) return null;
+    return buildSequentialServiceSchedule(selectedDate, selectedTime, selectedServicesList);
+  }, [selectedDate, selectedTime, selectedServicesList]);
+
+  const currentMultiServiceValidation = useMemo(() => {
+    if (!selectedDate || !selectedTime || selectedServicesList.length === 0) return null;
+    const mergedBlocked = farFutureDayData?.blockedTimes?.length
+      ? [...(storeData?.professionalBlockedTimes || []), ...farFutureDayData.blockedTimes]
+      : storeData?.professionalBlockedTimes || [];
+    const mergedBookings = farFutureDayData?.bookings?.length
+      ? [...(storeData?.bookings || []), ...farFutureDayData.bookings]
+      : storeData?.bookings || [];
+
+    return validateMultiServiceSequenceAtTime({
+      date: selectedDate,
+      startTime: selectedTime,
+      services: selectedServicesList,
+      professionalId: selectedPro === "any" ? "any" : selectedPro?.id ?? "any",
+      professionals: professionalsList.filter((p: any) => p.status === "active" || !p.status),
+      allServices: rawServicesList,
+      businessHours: businessHoursList,
+      proWorkingHours: storeData?.professionalWorkingHours || [],
+      blockedTimes: mergedBlocked,
+      existingBookings: mergedBookings,
+      proServices: storeData?.professionalServices || [],
+      serviceLocation: bookingMode,
+      clientDistanceKm: homeLocationData?.distanceKm ?? null,
+      salonHomeRadiusKm: settings?.home_service_radius_km ?? 10,
+      specialBusinessHours: storeData?.specialBusinessHours || [],
+    });
+  }, [
+    selectedDate,
+    selectedTime,
+    selectedServicesList,
+    selectedPro,
+    professionalsList,
+    rawServicesList,
+    businessHoursList,
+    storeData,
+    bookingMode,
+    homeLocationData?.distanceKm,
+    settings?.home_service_radius_km,
+    farFutureDayData,
+  ]);
+
+  const candidateAdditionalServices = useMemo(() => {
+    if (!allowMultipleServices || !selectedService || !selectedDate || !selectedTime) return [];
+    const selectedIds = new Set(selectedServicesList.map((s: any) => s.id));
+    const mergedBlocked = farFutureDayData?.blockedTimes?.length
+      ? [...(storeData?.professionalBlockedTimes || []), ...farFutureDayData.blockedTimes]
+      : storeData?.professionalBlockedTimes || [];
+    const mergedBookings = farFutureDayData?.bookings?.length
+      ? [...(storeData?.bookings || []), ...farFutureDayData.bookings]
+      : storeData?.bookings || [];
+    const activePros = professionalsList.filter((p: any) => p.status === "active" || !p.status);
+    const searchLower = addServiceSearch.trim().toLowerCase();
+
+    return rawServicesList
+      .filter((s: any) => {
+        if (!s || s.active === false) return false;
+        if (selectedIds.has(s.id)) return false;
+        if (bookingMode === "home" && s.service_mode === "instore") return false;
+        if (searchLower && !String(s.name || "").toLowerCase().includes(searchLower)) return false;
+        return true;
+      })
+      .map((candidate: any) => {
+        const validation = validateMultiServiceSequenceAtTime({
+          date: selectedDate,
+          startTime: selectedTime,
+          services: [...selectedServicesList, candidate],
+          professionalId: selectedPro === "any" ? "any" : selectedPro?.id ?? "any",
+          professionals: activePros,
+          allServices: rawServicesList,
+          businessHours: businessHoursList,
+          proWorkingHours: storeData?.professionalWorkingHours || [],
+          blockedTimes: mergedBlocked,
+          existingBookings: mergedBookings,
+          proServices: storeData?.professionalServices || [],
+          serviceLocation: bookingMode,
+          clientDistanceKm: homeLocationData?.distanceKm ?? null,
+          salonHomeRadiusKm: settings?.home_service_radius_km ?? 10,
+          specialBusinessHours: storeData?.specialBusinessHours || [],
+        });
+        return { service: candidate, validation };
+      })
+      .sort((a, b) => Number(b.validation.valid) - Number(a.validation.valid));
+  }, [
+    allowMultipleServices,
+    selectedService,
+    selectedDate,
+    selectedTime,
+    selectedServicesList,
+    rawServicesList,
+    addServiceSearch,
+    bookingMode,
+    selectedPro,
+    professionalsList,
+    businessHoursList,
+    storeData,
+    homeLocationData?.distanceKm,
+    settings?.home_service_radius_km,
+    farFutureDayData,
+  ]);
+
+  // Reinicia chave de idempotência sempre que o cliente alterar qualquer escolha do agendamento
+  useEffect(() => {
+    bookingAttemptKeyRef.current = "";
+  }, [
+    selectedService?.id,
+    additionalServices,
+    selectedPro,
+    selectedDate,
+    selectedTime,
+    paymentScope,
+    paymentMethod,
+  ]);
+
+  const handleTryAddAdditionalService = (candidate: any, validation: ReturnType<typeof validateMultiServiceSequenceAtTime>) => {
+    setErrorMsg("");
+    if (additionalServices.length >= 5) {
+      setAddServiceFeedback("Você atingiu o limite de 5 serviços extras neste agendamento.");
+      return;
+    }
+    if (!validation.valid) {
+      setAddServiceFeedback(
+        validation.message ||
+          "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
+      );
+      return;
+    }
+    setAdditionalServices((prev) => [...prev, candidate]);
+    setAddServiceFeedback(null);
+  };
+
+  const handleRemoveAdditionalService = (serviceIdToRemove: string) => {
+    setAdditionalServices((prev) => prev.filter((s: any) => s.id !== serviceIdToRemove));
+    setAddServiceFeedback(null);
+    setErrorMsg("");
+  };
 
   // Se uma atualização em tempo real do salão (horário especial ou bloqueio) fechar o dia selecionado
   // ou ocupar o horário selecionado enquanto o cliente ainda está na Etapa 3 (antes do checkout/pagamento),
@@ -1594,9 +1824,9 @@ export default function PublicStore() {
       `*NOVA RESERVA — ${storeName}*`,
       `*Código:* #${bookingCode}`,
       `*Cliente:* ${customerName}`,
-      `*Serviço:* ${selectedService.name} (${formatDuration(selectedService.duration_minutes)})`,
+      `*Serviço${selectedServicesList.length > 1 ? "s" : ""}:* ${allServicesLabel || selectedService.name} (${formatDuration(totalDurationMinutes)})`,
       `*Profissional:* ${proName}`,
-      `*Data/Hora:* ${format(selectedDate, "dd 'de' MMMM", { locale: ptBR })} às ${selectedTime}`,
+      `*Data/Hora:* ${format(selectedDate, "dd 'de' MMMM", { locale: ptBR })} às ${selectedTime}${sequentialSchedule ? ` (até ${sequentialSchedule.endTime})` : ""}`,
       `*Valor:* ${money(total)}`,
       paymentScope === "partial" ? `*Entrada paga:* ${money(amountPaid)}` : "",
       storeAddress ? `*Local:* ${storeAddress}` : "",
@@ -1607,6 +1837,10 @@ export default function PublicStore() {
   }, [
     bookingCode,
     selectedService,
+    selectedServicesList.length,
+    allServicesLabel,
+    totalDurationMinutes,
+    sequentialSchedule,
     selectedDate,
     selectedTime,
     customerName,
@@ -1620,9 +1854,6 @@ export default function PublicStore() {
     storePhone,
     slug,
     tenant?.isDemo,
-    storeAddress,
-    storePhone,
-    customerNotes,
   ]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
@@ -1713,13 +1944,27 @@ export default function PublicStore() {
     }
 
     try {
+      // Revalida a sequência completa antes de enviar ao backend (sem descartar dados do cliente)
+      if (additionalServices.length > 0 && currentMultiServiceValidation && !currentMultiServiceValidation.valid) {
+        setErrorMsg(
+          currentMultiServiceValidation.message ||
+            "Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional."
+        );
+        setIsProcessing(false);
+        return;
+      }
+
       let proId = selectedPro === "any" ? null : selectedPro?.id;
       if (selectedPro === "any") {
-        const slot = availableSlots.find((s) => s.time === selectedTime);
-        if (slot?.availableProIds?.length) {
-          proId = slot.availableProIds[Math.floor(Math.random() * slot.availableProIds.length)];
+        if (currentMultiServiceValidation?.eligibleProIds?.length) {
+          proId = currentMultiServiceValidation.eligibleProIds[0];
         } else {
-          proId = professionalsList[0]?.id || null;
+          const slot = availableSlots.find((s) => s.time === selectedTime);
+          if (slot?.availableProIds?.length) {
+            proId = slot.availableProIds[Math.floor(Math.random() * slot.availableProIds.length)];
+          } else {
+            proId = professionalsList[0]?.id || null;
+          }
         }
       }
 
@@ -1774,9 +2019,17 @@ export default function PublicStore() {
       const tzStr = `${tzSign}${pad(Math.floor(tzAbs / 60))}:${pad(tzAbs % 60)}`;
       const scheduledAt = `${format(selectedDate, "yyyy-MM-dd")}T${selectedTime}:00${tzStr}`;
 
+      if (!bookingAttemptKeyRef.current) {
+        bookingAttemptKeyRef.current =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `bk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      }
+
       const payload = {
         tenant_id: tenant.id,
         service_id: selectedService.id,
+        additional_service_ids: additionalServices.map((s: any) => s.id),
         professional_id: proId,
         customer: {
           name: customerName.trim(),
@@ -1790,7 +2043,8 @@ export default function PublicStore() {
         client_address: bookingMode === 'home' ? (homeLocationData?.address ?? "") : null,
         client_lat: bookingMode === 'home' && homeLocationData ? homeLocationData?.lat : null,
         client_lng: bookingMode === 'home' && homeLocationData ? homeLocationData?.lng : null,
-        customer_notes: customerNotes
+        customer_notes: customerNotes,
+        idempotency_key: bookingAttemptKeyRef.current,
       };
 
       if (paymentScope !== "local" && stripePaymentRef.current) {
@@ -1855,6 +2109,7 @@ export default function PublicStore() {
                     orderNumber: createdBooking.order_number,
                     paymentIntentId: piData.paymentIntentId || piData.preferenceId || "",
                     serviceId: selectedService.id,
+                    additionalServiceIds: additionalServices.map((s: any) => s.id),
                     proId: selectedPro === "any" ? "any" : selectedPro?.id || "any",
                     dateIso: format(selectedDate, "yyyy-MM-dd"),
                     time: selectedTime,
@@ -1869,7 +2124,7 @@ export default function PublicStore() {
                     timestamp: Date.now(),
                   })
                 );
-              } catch {}
+              } catch { }
             }
 
             return {
@@ -1884,6 +2139,7 @@ export default function PublicStore() {
         });
 
         if (paymentResult.status === "cancelled_modal") {
+          bookingAttemptKeyRef.current = "";
           if (slug) {
             queryClient.invalidateQueries({ queryKey: PUBLIC_STORE_QUERY_KEY(slug) });
           }
@@ -1899,7 +2155,7 @@ export default function PublicStore() {
 
         try {
           sessionStorage.removeItem("raffros_pending_mp_checkout_v1");
-        } catch {}
+        } catch { }
 
         if (slug) {
           queryClient.invalidateQueries({ queryKey: PUBLIC_STORE_QUERY_KEY(slug) });
@@ -2003,6 +2259,7 @@ export default function PublicStore() {
       // audio removed as requested
       setStep(5);
     } catch (err: any) {
+      bookingAttemptKeyRef.current = "";
       const rawMsg = err?.message || "Erro ao registrar agendamento. Tente novamente.";
       const isNet =
         rawMsg.toLowerCase().includes("failed to fetch") ||
@@ -2029,6 +2286,11 @@ export default function PublicStore() {
     setBookingCode(null);
     setStep(1);
     setSelectedService(null);
+    setAdditionalServices([]);
+    setShowAddServicePicker(false);
+    setAddServiceFeedback(null);
+    setAddServiceSearch("");
+    bookingAttemptKeyRef.current = "";
     setSelectedPro(null);
     setSelectedDate(null);
     setSelectedTime(null);
@@ -3972,9 +4234,26 @@ export default function PublicStore() {
                           exit={{ opacity: 0 }}
                           className="pt-2"
                         >
-                          <p className="text-[11px] font-bold uppercase tracking-widest mb-3" style={{ color: theme.textSecondary }}>
-                            Horários em {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
-                          </p>
+                          <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+                            <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: theme.textSecondary }}>
+                              Horários em {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
+                            </p>
+                            {additionalServices.length > 0 && (
+                              <div className="inline-flex items-center gap-2 text-[11px] font-semibold px-2.5 py-1 rounded-full border" style={{ borderColor: `${accent}35`, background: `${accent}12`, color: theme.textPrimary }}>
+                                <span className="truncate max-w-[210px] sm:max-w-xs">
+                                  {allServicesLabel} ({formatDuration(totalDurationMinutes)})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setAdditionalServices([])}
+                                  className="underline font-bold cursor-pointer shrink-0"
+                                  style={{ color: accent }}
+                                >
+                                  Remover extras
+                                </button>
+                              </div>
+                            )}
+                          </div>
 
                           <SlotGrid
                             allSlots={availableSlots}
@@ -4047,9 +4326,9 @@ export default function PublicStore() {
                       </div>
                     </div>
 
-                    {/* Resumo Compacto do Agendamento */}
+                    {/* Resumo do Agendamento (com suporte opcional a múltiplos serviços sequenciais) */}
                     <div
-                      className="rounded-2xl sm:rounded-3xl p-4 sm:p-5 mb-5 border"
+                      className="rounded-2xl sm:rounded-3xl p-4 sm:p-5 mb-5 border space-y-3.5"
                       style={{
                         background: cardBackground,
                         borderColor: cardBorderColor,
@@ -4058,36 +4337,30 @@ export default function PublicStore() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3
-                              className="text-sm sm:text-base font-extrabold leading-snug"
-                              style={{ color: theme.textPrimary }}
-                            >
-                              {selectedService?.name}
-                            </h3>
-                            {selectedService?.duration_minutes ? (
-                              <span
-                                className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                                style={{
-                                  background: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9",
-                                  color: theme.textSecondary,
-                                }}
-                              >
-                                {formatDuration(selectedService.duration_minutes)}
-                              </span>
-                            ) : null}
-                          </div>
-
+                          <span
+                            className="text-[10px] font-bold uppercase tracking-wider block mb-1"
+                            style={{ color: theme.textMuted }}
+                          >
+                            Resumo do agendamento
+                          </span>
                           <div
-                            className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs font-medium"
+                            className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs font-medium"
                             style={{ color: theme.textSecondary }}
                           >
                             <span className="inline-flex items-center gap-1.5">
                               <Calendar className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
                               <strong style={{ color: theme.textPrimary }}>
                                 {selectedDate ? format(selectedDate, "dd 'de' MMM", { locale: ptBR }) : ""}
-                                {selectedTime ? ` às ${selectedTime}` : ""}
+                                {selectedTime
+                                  ? sequentialSchedule
+                                    ? ` · ${sequentialSchedule.startTime} às ${sequentialSchedule.endTime}`
+                                    : ` às ${selectedTime}`
+                                  : ""}
                               </strong>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
+                              <span>{formatDuration(totalDurationMinutes)}</span>
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                               <User className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} />
@@ -4124,6 +4397,234 @@ export default function PublicStore() {
                           </button>
                         </div>
                       </div>
+
+                      {/* Lista de serviços selecionados com horário sequencial individual */}
+                      <div
+                        className="pt-3 border-t space-y-2"
+                        style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" }}
+                      >
+                        {(sequentialSchedule?.items || selectedServicesList.map((svc: any) => ({
+                          service: svc,
+                          startTime: selectedTime || "",
+                          endTime: "",
+                          durationMinutes: Number(svc?.duration_minutes) || 30,
+                        }))).map((item, idx) => (
+                          <div
+                            key={`${item.service?.id || idx}-${idx}`}
+                            className="flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 border"
+                            style={{
+                              borderColor: idx === 0
+                                ? (isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0")
+                                : `${accent}35`,
+                              background: idx === 0
+                                ? (isDark ? "rgba(255,255,255,0.02)" : "#F8FAFC")
+                                : `${accent}${isDark ? "10" : "08"}`,
+                            }}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="text-xs sm:text-sm font-bold truncate" style={{ color: theme.textPrimary }}>
+                                  {item.service?.name}
+                                </p>
+                                {selectedServicesList.length > 1 && (
+                                  <span
+                                    className="text-[10px] font-bold px-1.5 py-0.5 rounded-md"
+                                    style={{
+                                      background: idx === 0
+                                        ? (isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0")
+                                        : `${accent}20`,
+                                      color: idx === 0 ? theme.textSecondary : accent,
+                                    }}
+                                  >
+                                    {idx === 0 ? "Principal" : "Adicional"}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] font-medium mt-0.5" style={{ color: theme.textSecondary }}>
+                                {item.startTime && item.endTime
+                                  ? `${item.startTime} às ${item.endTime} · ${formatDuration(item.durationMinutes)}`
+                                  : formatDuration(item.durationMinutes)}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs sm:text-sm font-extrabold" style={{ color: theme.textPrimary }}>
+                                {money(item.service?.price ?? 0)}
+                              </span>
+                              {idx > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveAdditionalService(item.service.id)}
+                                  aria-label={`Remover ${item.service?.name}`}
+                                  title="Remover serviço adicional"
+                                  className="w-7 h-7 rounded-lg border flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer"
+                                  style={{
+                                    borderColor: cardBorderColor,
+                                    background: cardBackground,
+                                    color: theme.textSecondary,
+                                  }}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Opção discreta e opcional para adicionar outro serviço */}
+                      {allowMultipleServices && !tenant?.isDemo && rawServicesList.length > 1 && (
+                        <div
+                          className="pt-2.5 border-t"
+                          style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowAddServicePicker((v) => !v);
+                                setAddServiceFeedback(null);
+                              }}
+                              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-80 cursor-pointer py-1"
+                              style={{ color: accent }}
+                            >
+                              {showAddServicePicker ? (
+                                <>
+                                  <ChevronUp className="w-4 h-4" />
+                                  <span>Fechar lista de serviços</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="w-4 h-4" />
+                                  <span>Adicionar outro serviço</span>
+                                </>
+                              )}
+                            </button>
+                            {additionalServices.length > 0 && (
+                              <span className="text-[11px] font-semibold" style={{ color: theme.textMuted }}>
+                                +{additionalServices.length} {additionalServices.length === 1 ? "adicionado" : "adicionados"}
+                              </span>
+                            )}
+                          </div>
+
+                          <AnimatePresence initial={false}>
+                            {showAddServicePicker && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="pt-3 space-y-2.5">
+                                  <p className="text-[11px] leading-snug" style={{ color: theme.textSecondary }}>
+                                    Os serviços extras serão realizados logo em seguida, com o mesmo profissional.
+                                  </p>
+
+                                  {rawServicesList.length > 6 && (
+                                    <div className="relative">
+                                      <Search
+                                        className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                                        style={{ color: theme.textMuted }}
+                                      />
+                                      <input
+                                        type="text"
+                                        value={addServiceSearch}
+                                        onChange={(e) => setAddServiceSearch(e.target.value)}
+                                        placeholder="Buscar serviço para adicionar..."
+                                        className="w-full h-10 rounded-xl border pl-8 pr-3 text-xs font-medium focus:outline-none"
+                                        style={{
+                                          background: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC",
+                                          borderColor: cardBorderColor,
+                                          color: theme.textPrimary,
+                                        }}
+                                      />
+                                    </div>
+                                  )}
+
+                                  {addServiceFeedback && (
+                                    <div
+                                      className="rounded-xl border p-3 text-xs font-medium space-y-2"
+                                      style={{
+                                        borderColor: "rgba(239, 68, 68, 0.35)",
+                                        background: "rgba(239, 68, 68, 0.08)",
+                                        color: "#EF4444",
+                                      }}
+                                    >
+                                      <div className="flex items-start gap-2">
+                                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                                        <span>{addServiceFeedback}</span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setShowAddServicePicker(false);
+                                          setAddServiceFeedback(null);
+                                          setStep(3);
+                                        }}
+                                        className="text-[11px] font-bold underline cursor-pointer"
+                                        style={{ color: "#EF4444" }}
+                                      >
+                                        Escolher outro horário
+                                      </button>
+                                    </div>
+                                  )}
+
+                                  {candidateAdditionalServices.length === 0 ? (
+                                    <p className="text-xs py-2 text-center" style={{ color: theme.textMuted }}>
+                                      Nenhum outro serviço disponível para adicionar.
+                                    </p>
+                                  ) : (
+                                    <div className="max-h-60 overflow-y-auto space-y-2 pr-0.5">
+                                      {candidateAdditionalServices.map(({ service: cand, validation }) => {
+                                        const fits = validation.valid;
+                                        return (
+                                          <button
+                                            key={cand.id}
+                                            type="button"
+                                            onClick={() => handleTryAddAdditionalService(cand, validation)}
+                                            className="w-full rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer"
+                                            style={{
+                                              borderColor: cardBorderColor,
+                                              background: isDark ? "rgba(255,255,255,0.02)" : "#FFFFFF",
+                                              opacity: fits ? 1 : 0.62,
+                                            }}
+                                          >
+                                            <div className="min-w-0 flex-1">
+                                              <p className="text-xs sm:text-sm font-bold truncate" style={{ color: theme.textPrimary }}>
+                                                {cand.name}
+                                              </p>
+                                              <p className="text-[11px] mt-0.5" style={{ color: theme.textSecondary }}>
+                                                {formatDuration(cand.duration_minutes)} ·{" "}
+                                                <strong style={{ color: theme.textPrimary }}>{money(cand.price)}</strong>
+                                                {!fits && (
+                                                  <span className="ml-1.5 text-[10px] font-semibold" style={{ color: "#EF4444" }}>
+                                                    • Indisponível neste horário
+                                                  </span>
+                                                )}
+                                              </p>
+                                            </div>
+                                            <span
+                                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 inline-flex items-center gap-1"
+                                              style={{
+                                                background: fits ? `${accent}18` : (isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9"),
+                                                color: fits ? accent : theme.textMuted,
+                                              }}
+                                            >
+                                              <Plus className="w-3 h-3" />
+                                              <span>Adicionar</span>
+                                            </span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      )}
                     </div>
 
                     {/* Split Form & Sticky Summary */}
@@ -4452,8 +4953,8 @@ export default function PublicStore() {
                                 }
                                 storeName={storeName}
                                 storeLogoUrl={settings?.logo_url}
-                                serviceName={selectedService?.name}
-                                serviceDurationLabel={formatDuration(selectedService?.duration_minutes)}
+                                serviceName={allServicesLabel || selectedService?.name}
+                                serviceDurationLabel={formatDuration(totalDurationMinutes)}
                                 proName={proName}
                                 dateLabel={
                                   selectedDate
@@ -4506,10 +5007,19 @@ export default function PublicStore() {
                           </p>
 
                           <div className="space-y-2.5 text-xs">
-                            <div className="flex justify-between" style={{ color: theme.textSecondary }}>
-                              <span>Valor do serviço</span>
-                              <span className="font-semibold" style={{ color: theme.textPrimary }}>{money(selectedService?.price ?? 0)}</span>
-                            </div>
+                            {selectedServicesList.length > 1 ? (
+                              selectedServicesList.map((svc: any, idx: number) => (
+                                <div key={`${svc.id}-${idx}`} className="flex justify-between gap-2" style={{ color: theme.textSecondary }}>
+                                  <span className="truncate">{svc.name}</span>
+                                  <span className="font-semibold shrink-0" style={{ color: theme.textPrimary }}>{money(svc.price ?? 0)}</span>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="flex justify-between" style={{ color: theme.textSecondary }}>
+                                <span>Valor do serviço</span>
+                                <span className="font-semibold" style={{ color: theme.textPrimary }}>{money(selectedService?.price ?? 0)}</span>
+                              </div>
+                            )}
                             {bookingMode === 'home' && travelFee > 0 && (
                               <div className="flex justify-between" style={{ color: theme.textSecondary }}>
                                 <span>
@@ -4697,7 +5207,7 @@ export default function PublicStore() {
                     >
                       <div className="flex items-center justify-between gap-2 pb-2.5 border-b" style={{ borderColor: cardBorderColor }}>
                         <span className="font-bold text-sm truncate" style={{ color: theme.textPrimary }}>
-                          {selectedService?.name}
+                          {allServicesLabel || selectedService?.name}
                         </span>
                         <span
                           className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md shrink-0"
@@ -4710,7 +5220,9 @@ export default function PublicStore() {
                       <div className="pt-2.5 flex items-center justify-between gap-2 text-xs">
                         <span className="font-medium truncate" style={{ color: theme.textSecondary }}>
                           {selectedDate ? format(selectedDate, "dd 'de' MMM", { locale: ptBR }) : ""} às{" "}
-                          <strong style={{ color: theme.textPrimary }}>{selectedTime}</strong>
+                          <strong style={{ color: theme.textPrimary }}>
+                            {sequentialSchedule ? `${sequentialSchedule.startTime}–${sequentialSchedule.endTime}` : selectedTime}
+                          </strong>
                           {proName ? ` • ${proName}` : ""}
                         </span>
                         <span className="font-bold shrink-0" style={{ color: theme.textPrimary }}>

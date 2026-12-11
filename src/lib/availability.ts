@@ -308,9 +308,10 @@ export function computeGranularity(allServices: any[]): number {
 
 function computeBlockSize(services: any[]): number {
   if (services.length === 0) return 0;
-  const duration = services.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
-  const buffer = services[services.length - 1]?.buffer_minutes || 0;
-  return duration + buffer;
+  return services.reduce(
+    (sum, s) => sum + (Number(s?.duration_minutes) || 0) + (Number(s?.buffer_minutes) || 0),
+    0
+  );
 }
 
 // ─── Compute min service duration for a professional ─────────────────────────
@@ -401,8 +402,8 @@ function computeFreeBlocks(
     if (isNaN(bStart.getTime())) continue;
     const bookedService = allServices.find((s) => s.id === booking.service_id) || booking.service || booking.services;
     const bDuration =
-      (bookedService?.duration_minutes ?? booking.duration_minutes ?? 30) +
-      (bookedService?.buffer_minutes ?? booking.buffer_minutes ?? 0);
+      (booking.duration_minutes ?? bookedService?.duration_minutes ?? 30) +
+      (booking.buffer_minutes ?? bookedService?.buffer_minutes ?? 0);
     freeBlocks = subtractInterval(freeBlocks, {
       start: bStart,
       end: addMinutes(bStart, bDuration),
@@ -512,8 +513,8 @@ function getUnavailableReasonForPro(
     if (isNaN(bStart.getTime())) continue;
     const bookedService = allServices.find((s) => s.id === booking.service_id) || booking.service || booking.services;
     const bDuration =
-      (bookedService?.duration_minutes ?? booking.duration_minutes ?? 30) +
-      (bookedService?.buffer_minutes ?? booking.buffer_minutes ?? 0);
+      (booking.duration_minutes ?? bookedService?.duration_minutes ?? 30) +
+      (booking.buffer_minutes ?? bookedService?.buffer_minutes ?? 0);
     const bEnd = addMinutes(bStart, bDuration);
     if (overlaps({ start: slotStart, end: slotEnd }, { start: bStart, end: bEnd })) {
       return 'occupied';
@@ -783,4 +784,278 @@ export function generateAvailableSlotsFromInput(input: AvailabilityInput): Slot[
     input.salonHomeRadiusKm ?? 10,
     input.specialBusinessHours ?? null
   );
+}
+
+// ─── Sequential Schedule & Validation for Multi-Service Checkout ─────────────
+
+export interface SequentialServiceStep {
+  service: any;
+  start: Date;
+  end: Date;
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
+  bufferMinutes: number;
+}
+
+export interface SequentialScheduleSummary {
+  items: SequentialServiceStep[];
+  totalDurationMinutes: number;
+  finalBufferMinutes: number;
+  totalBlockMinutes: number;
+  startDateTime: Date;
+  endDateTime: Date;
+  startTime: string;
+  endTime: string;
+}
+
+export function buildSequentialServiceSchedule(
+  date: Date | string,
+  startTimeStr: string,
+  services: any[]
+): SequentialScheduleSummary {
+  const targetDate = toTargetDate(date);
+  const startDateTime = parseTime(startTimeStr, targetDate);
+  let cursor = new Date(startDateTime);
+  let lastServiceEnd = new Date(startDateTime);
+
+  const items: SequentialServiceStep[] = services.map((service, idx) => {
+    const durationMinutes = Number(service?.duration_minutes) || 30;
+    const bufferMinutes = Number(service?.buffer_minutes) || 0;
+    const itemStart = new Date(cursor);
+    const itemEnd = addMinutes(itemStart, durationMinutes);
+    lastServiceEnd = itemEnd;
+    // Se houver buffer entre este serviço e o próximo, avança o início do próximo serviço
+    cursor = idx < services.length - 1 ? addMinutes(itemEnd, bufferMinutes) : itemEnd;
+    return {
+      service,
+      start: itemStart,
+      end: itemEnd,
+      startTime: format(itemStart, 'HH:mm'),
+      endTime: format(itemEnd, 'HH:mm'),
+      durationMinutes,
+      bufferMinutes,
+    };
+  });
+
+  const intermediateBufferMinutes = items
+    .slice(0, -1)
+    .reduce((sum, i) => sum + i.bufferMinutes, 0);
+  const totalDurationMinutes =
+    items.reduce((sum, i) => sum + i.durationMinutes, 0) + intermediateBufferMinutes;
+  const finalBufferMinutes =
+    items.length > 0 ? items[items.length - 1].bufferMinutes : 0;
+  const totalBlockMinutes = totalDurationMinutes + finalBufferMinutes;
+
+  return {
+    items,
+    totalDurationMinutes,
+    finalBufferMinutes,
+    totalBlockMinutes,
+    startDateTime,
+    endDateTime: lastServiceEnd,
+    startTime: format(startDateTime, 'HH:mm'),
+    endTime: format(lastServiceEnd, 'HH:mm'),
+  };
+}
+
+export interface MultiServiceValidationResult {
+  valid: boolean;
+  eligibleProIds: string[];
+  reason?: SlotUnavailableReason | 'pro_not_linked' | 'home_not_supported' | 'closed';
+  message?: string;
+  schedule: SequentialScheduleSummary;
+}
+
+export function validateMultiServiceSequenceAtTime(params: {
+  date: Date | string;
+  startTime: string;
+  services: any[];
+  professionalId: string | 'any' | null | undefined;
+  professionals: any[];
+  allServices: any[];
+  businessHours: any[];
+  proWorkingHours: any[];
+  blockedTimes: any[];
+  existingBookings: any[];
+  proServices: any[];
+  serviceLocation?: 'instore' | 'home';
+  clientDistanceKm?: number | null;
+  salonHomeRadiusKm?: number;
+  specialBusinessHours?: SpecialBusinessHourPeriod[] | null;
+  now?: Date;
+}): MultiServiceValidationResult {
+  const {
+    date,
+    startTime,
+    services,
+    professionalId,
+    professionals,
+    allServices,
+    businessHours,
+    proWorkingHours,
+    blockedTimes,
+    existingBookings,
+    proServices,
+    serviceLocation = 'instore',
+    clientDistanceKm = null,
+    salonHomeRadiusKm = 10,
+    specialBusinessHours = null,
+    now = new Date(),
+  } = params;
+
+  const targetDate = toTargetDate(date);
+  const schedule = buildSequentialServiceSchedule(targetDate, startTime, services);
+
+  if (!services || services.length === 0) {
+    return {
+      valid: false,
+      eligibleProIds: [],
+      reason: 'no_fit',
+      message: 'Selecione ao menos um serviço.',
+      schedule,
+    };
+  }
+
+  if (serviceLocation === 'home') {
+    const instoreOnly = services.find((s) => s?.service_mode === 'instore');
+    if (instoreOnly) {
+      return {
+        valid: false,
+        eligibleProIds: [],
+        reason: 'home_not_supported',
+        message: `O serviço "${instoreOnly.name}" está disponível apenas no estabelecimento.`,
+        schedule,
+      };
+    }
+  }
+
+  const salonHours = resolveEffectiveBusinessHoursForDate(
+    targetDate,
+    businessHours,
+    specialBusinessHours
+  );
+  if (!salonHours || !salonHours.is_open) {
+    return {
+      valid: false,
+      eligibleProIds: [],
+      reason: 'closed',
+      message: 'O estabelecimento estará fechado nesta data.',
+      schedule,
+    };
+  }
+
+  const blockSize = computeBlockSize(services);
+  const slotStart = schedule.startDateTime;
+  const slotEnd = addMinutes(slotStart, blockSize);
+  const salonOpen = parseTime(salonHours.open_time, targetDate);
+  const salonClose = parseTime(salonHours.close_time, targetDate);
+
+  if (slotStart < salonOpen || slotEnd > salonClose) {
+    return {
+      valid: false,
+      eligibleProIds: [],
+      reason: 'no_fit',
+      message:
+        'Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional.',
+      schedule,
+    };
+  }
+
+  let prosToCheck =
+    !professionalId || professionalId === 'any'
+      ? professionals
+      : professionals.filter((p) => p.id === professionalId);
+
+  if (serviceLocation === 'home') {
+    prosToCheck = prosToCheck.filter((pro) => {
+      if (!pro.offers_home_service) return false;
+      if (clientDistanceKm == null) return true;
+      const effectiveRadius =
+        pro.max_home_distance_km && pro.max_home_distance_km > 0
+          ? pro.max_home_distance_km
+          : salonHomeRadiusKm;
+      if (!effectiveRadius || effectiveRadius <= 0) return true;
+      return clientDistanceKm <= effectiveRadius + 2.5;
+    });
+  }
+
+  if (proServices.length > 0) {
+    prosToCheck = prosToCheck.filter((pro) => {
+      const linked = proServices
+        .filter((ps) => ps.professional_id === pro.id)
+        .map((ps) => ps.service_id);
+      if (linked.length === 0) return true;
+      return services.every((svc) => linked.includes(svc.id));
+    });
+  }
+
+  if (prosToCheck.length === 0) {
+    return {
+      valid: false,
+      eligibleProIds: [],
+      reason: 'pro_not_linked',
+      message:
+        professionalId && professionalId !== 'any'
+          ? 'Este profissional não realiza o serviço adicional escolhido.'
+          : 'Nenhum profissional disponível realiza todos os serviços selecionados juntos.',
+      schedule,
+    };
+  }
+
+  const eligibleProIds: string[] = [];
+  const reasons: SlotUnavailableReason[] = [];
+
+  for (const pro of prosToCheck) {
+    const r = getUnavailableReasonForPro(
+      slotStart,
+      blockSize,
+      pro,
+      targetDate,
+      salonHours,
+      proWorkingHours,
+      blockedTimes,
+      existingBookings,
+      allServices,
+      now
+    );
+    if (r === null) {
+      eligibleProIds.push(pro.id);
+    } else {
+      reasons.push(r);
+    }
+  }
+
+  if (eligibleProIds.length > 0) {
+    return {
+      valid: true,
+      eligibleProIds,
+      schedule,
+    };
+  }
+
+  const PRIORITY: SlotUnavailableReason[] = ['past', 'blocked', 'occupied', 'no_fit', 'no_pro'];
+  const topReason = reasons.slice().sort((a, b) => PRIORITY.indexOf(a) - PRIORITY.indexOf(b))[0] || 'no_fit';
+
+  const messageByReason: Record<SlotUnavailableReason, string> = {
+    past: 'Este horário já passou. Escolha um novo horário.',
+    blocked:
+      'Essa combinação coincide com um horário bloqueado na agenda. Escolha outro horário ou remova o serviço adicional.',
+    occupied:
+      'Já existe outro agendamento no horário do serviço adicional. Escolha outro horário ou remova o serviço adicional.',
+    no_fit:
+      'Essa combinação ultrapassa o horário de atendimento. Escolha outro horário ou remova o serviço adicional.',
+    no_pro:
+      'Nenhum profissional disponível para essa combinação neste horário.',
+    gap_too_small:
+      'Não há tempo disponível suficiente para essa combinação neste horário.',
+  };
+
+  return {
+    valid: false,
+    eligibleProIds: [],
+    reason: topReason,
+    message: messageByReason[topReason],
+    schedule,
+  };
 }

@@ -7,6 +7,7 @@ import { useBookingsByDay, type Booking, type CreateBookingInput } from '../../.
 import type { Service } from '../../../hooks/useServices';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { generateAvailableSlots, resolveEffectiveBusinessHoursForDate } from '../../../lib/availability';
+import { formatBookingServicesLabel, getBookingServiceItems, formatDurationCompact } from '../../../lib/bookingServices';
 import {
   buildHorizonDateList,
   CAROUSEL_LOAD_MORE_STEP,
@@ -94,6 +95,23 @@ export default function EditBookingModal({
 
   const availableDays = horizonData.dates;
 
+  const serviceItems = useMemo(() => getBookingServiceItems(booking), [booking]);
+  const isMultiService = serviceItems.length > 1;
+
+  const multiServiceObjects = useMemo(() => {
+    if (!isMultiService) return [];
+    return serviceItems.map((it) => {
+      const cat = services.find((s) => s.id === it.service_id);
+      return {
+        id: it.service_id,
+        name: it.service_name,
+        price: it.price,
+        duration_minutes: it.duration_minutes || cat?.duration_minutes || 30,
+        buffer_minutes: it.buffer_minutes ?? cat?.buffer_minutes ?? 0,
+      };
+    });
+  }, [isMultiService, serviceItems, services]);
+
   const activeOrCurrentProfessionals = useMemo(() => {
     let list = professionals.filter(
       (p) => (p.active !== false && (!p.status || p.status === 'active')) || p.id === booking.professional_id
@@ -102,32 +120,40 @@ export default function EditBookingModal({
       list = [...list, { ...booking.professional, id: booking.professional_id }];
     }
     const proServices = availabilityMeta?.professionalServices ?? [];
-    if (selectedService && proServices.length > 0) {
-      const allowedProIds = proServices
-        .filter((ps: any) => ps.service_id === selectedService.id)
-        .map((ps: any) => ps.professional_id);
+    const requiredServiceIds = isMultiService
+      ? multiServiceObjects.map((s) => s.id).filter(Boolean)
+      : selectedService
+        ? [selectedService.id]
+        : [];
+    if (requiredServiceIds.length > 0 && proServices.length > 0) {
       const proIdsWithAnyMapping = [...new Set(proServices.map((ps: any) => ps.professional_id))];
       list = list.filter((p: any) => {
         if (p.id === booking.professional_id) return true;
         if (!proIdsWithAnyMapping.includes(p.id)) return true;
-        return allowedProIds.includes(p.id);
+        const linkedForPro = new Set(
+          proServices
+            .filter((ps: any) => ps.professional_id === p.id)
+            .map((ps: any) => ps.service_id)
+        );
+        return requiredServiceIds.every((sid) => linkedForPro.has(sid));
       });
     }
     return list;
-  }, [professionals, booking.professional_id, booking.professional, selectedService, availabilityMeta?.professionalServices]);
+  }, [professionals, booking.professional_id, booking.professional, selectedService, isMultiService, multiServiceObjects, availabilityMeta?.professionalServices]);
 
   const isDateAllowedForEdit = (d: Date) =>
     isSameCalendarDate(d, initialCalendarDay) || isDateWithinBookingHorizon(d, maxAdvanceDays);
 
   const rawSlots = useMemo(() => {
-    if (!selectedService) return [];
+    if (!selectedService && !isMultiService) return [];
     if (!isDateAllowedForEdit(selectedDate)) return [];
 
     const otherBookings = dayBookings.filter((b) => b.id !== booking.id);
+    const effectiveServices = isMultiService ? multiServiceObjects : [selectedService!];
 
     return generateAvailableSlots(
       selectedDate,
-      selectedService,
+      effectiveServices[0],
       selectedPro ? selectedPro.id : 'any',
       activeOrCurrentProfessionals,
       services,
@@ -136,14 +162,17 @@ export default function EditBookingModal({
       dayBlocks,
       otherBookings,
       availabilityMeta?.professionalServices ?? [],
-      [selectedService],
-      'instore',
+      effectiveServices,
+      (booking.service_location as 'instore' | 'home') || 'instore',
       null,
       undefined,
       availabilityMeta?.specialBusinessHours ?? []
     );
   }, [
     selectedService,
+    isMultiService,
+    multiServiceObjects,
+    booking.service_location,
     selectedDate,
     selectedPro,
     activeOrCurrentProfessionals,
@@ -194,14 +223,16 @@ export default function EditBookingModal({
 
       const safeProColor = sanitizeHexColor(resolvedPro?.agenda_color, theme.accent);
 
+      const isUnchangedService = isMultiService || selectedService.id === booking.service_id;
+
       await onSave({
         id: booking.id,
-        service_id: selectedService.id,
+        service_id: isMultiService ? booking.service_id : selectedService.id,
         professional_id: resolvedPro?.id ?? null,
         scheduled_at: scheduledAt.toISOString(),
-        duration_minutes: selectedService.duration_minutes,
-        buffer_minutes: selectedService.buffer_minutes,
-        amount_total: selectedService.price,
+        duration_minutes: isMultiService ? booking.duration_minutes : selectedService.duration_minutes,
+        buffer_minutes: isMultiService ? booking.buffer_minutes : selectedService.buffer_minutes,
+        amount_total: isUnchangedService ? booking.amount_total : selectedService.price,
         pro_color: safeProColor,
         notes: notes.trim() || undefined,
       });
@@ -267,52 +298,75 @@ export default function EditBookingModal({
           {/* 1. Serviço */}
           <div>
             <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider mb-2.5 opacity-80" style={{ color: 'var(--theme-text-secondary)' }}>
-              <Scissors className="w-3.5 h-3.5" /> Serviço Selecionado
+              <Scissors className="w-3.5 h-3.5" /> {isMultiService ? `Serviços Combinados (${serviceItems.length})` : 'Serviço Selecionado'}
             </label>
-            <div className="space-y-2">
-              {services
-                .filter((s) => s.active || s.id === booking.service_id)
-                .map((svc) => {
-                  const isSelected = selectedService?.id === svc.id;
-                  return (
-                    <div
-                      key={svc.id}
-                      onClick={() => {
-                        setSelectedService(svc);
-                        if (!isSameCalendarDate(selectedDate, initialCalendarDay)) {
-                          setSelectedTime(null);
-                        }
-                      }}
-                      className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all"
-                      style={{
-                        borderColor: isSelected ? 'var(--theme-accent)' : 'var(--theme-border)',
-                        background: isSelected ? 'var(--theme-calendar-available-bg)' : 'var(--theme-bg-hover)',
-                      }}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-xs truncate" style={{ color: 'var(--theme-text-primary)' }}>
-                          {svc.name}
-                        </p>
-                        <p className="text-[11px] opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
-                          {svc.duration_minutes} min {svc.buffer_minutes > 0 ? `+ ${svc.buffer_minutes}m buffer` : ''}
-                        </p>
-                      </div>
-                      <span className="font-bold text-xs shrink-0" style={{ color: 'var(--theme-accent)' }}>
-                        {fmt.format(svc.price)}
-                      </span>
+            {isMultiService ? (
+              <div
+                className="p-3.5 rounded-xl border space-y-2"
+                style={{
+                  borderColor: 'var(--theme-accent)',
+                  background: 'var(--theme-calendar-available-bg)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-xs sm:text-sm truncate" style={{ color: 'var(--theme-text-primary)' }}>
+                    {formatBookingServicesLabel(booking)}
+                  </p>
+                  <span className="font-bold text-xs shrink-0" style={{ color: 'var(--theme-accent)' }}>
+                    {fmt.format(booking.amount_total)}
+                  </span>
+                </div>
+                <p className="text-[11px] opacity-75" style={{ color: 'var(--theme-text-secondary)' }}>
+                  Duração total: {formatDurationCompact(booking.duration_minutes)}
+                  {booking.buffer_minutes > 0 ? ` + ${booking.buffer_minutes}m buffer` : ''}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {services
+                  .filter((s) => s.active || s.id === booking.service_id)
+                  .map((svc) => {
+                    const isSelected = selectedService?.id === svc.id;
+                    return (
                       <div
-                        className="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
+                        key={svc.id}
+                        onClick={() => {
+                          setSelectedService(svc);
+                          if (!isSameCalendarDate(selectedDate, initialCalendarDay)) {
+                            setSelectedTime(null);
+                          }
+                        }}
+                        className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all"
                         style={{
-                          borderColor: isSelected ? 'transparent' : 'var(--theme-border)',
-                          background: isSelected ? 'var(--theme-accent)' : 'transparent',
+                          borderColor: isSelected ? 'var(--theme-accent)' : 'var(--theme-border)',
+                          background: isSelected ? 'var(--theme-calendar-available-bg)' : 'var(--theme-bg-hover)',
                         }}
                       >
-                        {isSelected && <Check className="w-2.5 h-2.5 text-white" />}
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-xs truncate" style={{ color: 'var(--theme-text-primary)' }}>
+                            {svc.name}
+                          </p>
+                          <p className="text-[11px] opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
+                            {svc.duration_minutes} min {svc.buffer_minutes > 0 ? `+ ${svc.buffer_minutes}m buffer` : ''}
+                          </p>
+                        </div>
+                        <span className="font-bold text-xs shrink-0" style={{ color: 'var(--theme-accent)' }}>
+                          {fmt.format(svc.price)}
+                        </span>
+                        <div
+                          className="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
+                          style={{
+                            borderColor: isSelected ? 'transparent' : 'var(--theme-border)',
+                            background: isSelected ? 'var(--theme-accent)' : 'transparent',
+                          }}
+                        >
+                          {isSelected && <Check className="w-2.5 h-2.5 text-white" />}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-            </div>
+                    );
+                  })}
+              </div>
+            )}
           </div>
 
           {/* 2. Profissional */}

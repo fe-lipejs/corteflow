@@ -6,6 +6,7 @@ import { supabase } from '../../integrations/supabase/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { format, startOfMonth, endOfMonth, subMonths, addMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { formatBookingServicesLabel } from '../../lib/bookingServices';
 
 export default function MinhaComissao() {
   const { theme } = useTheme();
@@ -33,7 +34,9 @@ export default function MinhaComissao() {
           status,
           professional_id,
           customers (name),
-          services (name, commission_pct)
+          professionals (commission_value),
+          services (name, commission_pct),
+          booking_services (service_id, service_name, price, home_price_extra, sort_order, services:service_id (commission_pct))
         `)
         .eq('tenant_id', tenantId)
         .eq('professional_id', professionalId)
@@ -59,8 +62,25 @@ export default function MinhaComissao() {
 
     bookings.forEach((b: any) => {
       const amount = Number(b.amount_total || 0);
-      const pct = Number(b.services?.commission_pct || 0);
-      const valorComissao = amount * (pct / 100);
+      const profDefaultPct = Number(b.professionals?.commission_value ?? (professionalProfile as any)?.commission_value ?? 0);
+      const bsList = Array.isArray(b.booking_services) ? b.booking_services : [];
+
+      let valorComissao = 0;
+      let pct = Number(b.services?.commission_pct || 0) || profDefaultPct;
+
+      if (bsList.length > 1) {
+        valorComissao = bsList.reduce((sum: number, item: any) => {
+          const itemBase = Number(item.price || 0) + Number(item.home_price_extra || 0);
+          const itemSvcPct = Number(item.services?.commission_pct || 0);
+          const effPct = itemSvcPct > 0 ? itemSvcPct : profDefaultPct;
+          return sum + (itemBase * effPct) / 100;
+        }, 0);
+        pct = amount > 0 ? Math.round((valorComissao / amount) * 100) : profDefaultPct;
+      } else {
+        const svcPct = Number(b.services?.commission_pct || 0);
+        pct = svcPct > 0 ? svcPct : profDefaultPct;
+        valorComissao = amount * (pct / 100);
+      }
 
       faturado += amount;
       comissao += valorComissao;
@@ -69,7 +89,7 @@ export default function MinhaComissao() {
         id: b.id,
         date: b.scheduled_at,
         customerName: b.customers?.name || 'Cliente',
-        serviceName: b.services?.name || 'Serviço',
+        serviceName: formatBookingServicesLabel(b, b.services?.name || 'Serviço'),
         amount: amount,
         pct: pct,
         valorComissao: valorComissao,

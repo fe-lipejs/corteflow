@@ -6,6 +6,7 @@ import { type Booking, BOOKING_STATUS_CONFIG } from '../../../hooks/useBookings'
 import { supabase } from '../../../integrations/supabase/client';
 import { isDateWithinBookingHorizon, sanitizeHexColor } from '../../../lib/bookingHorizon';
 import { getBookingConfirmationInfo } from '../../../lib/bookingConfirmation';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 import { BookingMetaIcons } from './BookingMetaIcons';
 import {
   type NormalizedBlock,
@@ -599,7 +600,7 @@ export default function DayView({
                     <p className="font-bold text-sm truncate" style={{ color: 'var(--theme-text-primary)' }}>
                       {booking.customer?.name ?? 'Cliente'}{' '}
                       <span className="font-normal text-xs opacity-75">
-                        — {booking.service?.name ?? 'Serviço'}
+                        — {formatBookingServicesLabel(booking)}
                       </span>
                     </p>
                   </div>

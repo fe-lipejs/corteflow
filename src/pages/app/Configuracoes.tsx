@@ -193,6 +193,7 @@ export default function Configuracoes() {
 
   // Policies (Intelligent Engine)
   const [allowReschedule, setAllowReschedule] = useState(true);
+  const [allowMultipleServices, setAllowMultipleServices] = useState(false);
   const [rescheduleDeadlineHours, setRescheduleDeadlineHours] = useState(24);
   const [maxReschedules, setMaxReschedules] = useState(999); // 999 = unlimited
   const [allowCancel, setAllowCancel] = useState(true);
@@ -403,6 +404,7 @@ export default function Configuracoes() {
 
         // Policies
         setAllowReschedule(data.allow_reschedule ?? true);
+        setAllowMultipleServices(Boolean((data as any).allow_multiple_services));
         setRescheduleDeadlineHours(data.reschedule_deadline_hours ?? 24);
         setMaxReschedules((data as any).max_reschedules ?? 999);
         setAllowCancel(data.allow_cancel ?? true);
@@ -1153,6 +1155,7 @@ export default function Configuracoes() {
         latitude,
         longitude,
         allow_reschedule: allowReschedule,
+        allow_multiple_services: allowMultipleServices,
         reschedule_deadline_hours: rescheduleDeadlineHours,
         max_reschedules: maxReschedules === 999 ? null : maxReschedules,
         allow_cancel: allowCancel,
@@ -2967,6 +2970,33 @@ export default function Configuracoes() {
                 <p className="text-sm mb-4" style={{ color: theme.textSecondary }}>
                   Configure as regras de atendimento, domicílio, cancelamentos e reagendamentos.
                 </p>
+              </div>
+
+              {/* ─── Múltiplos Serviços no Agendamento Online ───────────────────────────── */}
+              <div className="rounded-xl p-5" style={{ background: theme.cardBg, border: `1px solid ${theme.border}` }}>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <h4 className="font-bold text-sm" style={{ color: theme.textPrimary }}>
+                      Permitir múltiplos serviços por agendamento
+                    </h4>
+                    <p className="text-xs mt-0.5 leading-relaxed" style={{ color: theme.textMuted }}>
+                      Na etapa final, o cliente poderá adicionar outros serviços ao mesmo atendimento com o mesmo profissional — somente quando houver tempo livre na sua agenda.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={allowMultipleServices}
+                    onClick={() => setAllowMultipleServices(!allowMultipleServices)}
+                    className="relative w-12 h-6 rounded-full transition-all shrink-0 cursor-pointer"
+                    style={{ background: allowMultipleServices ? theme.success : theme.border }}
+                  >
+                    <span
+                      className="absolute top-1 w-4 h-4 rounded-full bg-white transition-all shadow-sm"
+                      style={{ left: allowMultipleServices ? '26px' : '4px' }}
+                    />
+                  </button>
+                </div>
               </div>
 
               {/* ─── Atendimento a Domicílio (PRIMEIRO) ──────────────────────────────────── */}

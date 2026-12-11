@@ -6,6 +6,7 @@ import { type Booking, BOOKING_STATUS_CONFIG } from '../../../hooks/useBookings'
 import { supabase } from '../../../integrations/supabase/client';
 import { isDateWithinBookingHorizon, sanitizeHexColor } from '../../../lib/bookingHorizon';
 import { getBookingConfirmationInfo } from '../../../lib/bookingConfirmation';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 import {
   type NormalizedBlock,
   getConsolidatedDayBlocks,
@@ -609,7 +610,7 @@ export default function WeekView({
                         e.stopPropagation();
                         onBookingClick(booking);
                       }}
-                      title={`${format(new Date(booking.scheduled_at), 'HH:mm')} • ${booking.customer?.name ?? 'Cliente'} • ${booking.service?.name ?? 'Serviço'} (${confInfo.originLabel} · ${confInfo.paymentLabel} · ${confInfo.confirmationLabel})`}
+                      title={`${format(new Date(booking.scheduled_at), 'HH:mm')} • ${booking.customer?.name ?? 'Cliente'} • ${formatBookingServicesLabel(booking)} (${confInfo.originLabel} · ${confInfo.paymentLabel} · ${confInfo.confirmationLabel})`}
                       className={`absolute rounded-lg border-l-[3.5px] cursor-pointer z-10 overflow-hidden
                         hover:z-30 hover:scale-[1.01] transition-all shadow-md hover:shadow-xl flex flex-col justify-between ${
                           isCompact ? 'px-2 py-1' : 'px-2.5 py-1.5'
@@ -644,7 +645,7 @@ export default function WeekView({
                             className="text-[9.5px] font-semibold truncate opacity-85"
                             style={{ color: 'var(--theme-text-secondary)' }}
                           >
-                            {booking.service?.name ?? 'Serviço'}
+                            {formatBookingServicesLabel(booking)}
                             {!isNarrow && confInfo.isPending ? ` · ${confInfo.confirmationShortLabel}` : ''}
                           </p>
                         </div>
@@ -692,7 +693,7 @@ export default function WeekView({
                               className="text-[10px] font-semibold truncate opacity-85"
                               style={{ color: 'var(--theme-text-secondary)' }}
                             >
-                              {booking.service?.name ?? 'Serviço'}
+                              {formatBookingServicesLabel(booking)}
                               {!isNarrow && confInfo.isPending ? ` · ${confInfo.confirmationShortLabel}` : ''}
                             </p>
                           </div>

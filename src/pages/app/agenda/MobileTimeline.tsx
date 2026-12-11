@@ -20,6 +20,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { isDateWithinBookingHorizon } from '../../../lib/bookingHorizon';
 import { resolveEffectiveBusinessHoursForDate } from '../../../lib/availability';
 import { getBookingConfirmationInfo } from '../../../lib/bookingConfirmation';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 import { BookingMetaIcons, WhatsAppSvgIcon } from './BookingMetaIcons';
 import {
   type NormalizedBlock,
@@ -615,7 +616,7 @@ export default function MobileTimeline({
                           />
                         </div>
                         <p className="text-sm font-medium mt-0.5" style={{ color: theme.textSecondary }}>
-                          {b.service?.name ?? 'Serviço'}
+                          {formatBookingServicesLabel(b)}
                         </p>
                       </div>
 

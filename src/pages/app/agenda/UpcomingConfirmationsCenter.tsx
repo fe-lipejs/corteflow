@@ -14,6 +14,7 @@ import {
 import { BOOKING_STATUS_CONFIG, type Booking } from '../../../hooks/useBookings';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { getBookingConfirmationInfo, type BookingConfirmationInfo } from '../../../lib/bookingConfirmation';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 import { BookingMetaIcons, WhatsAppSvgIcon } from './BookingMetaIcons';
 
 interface UpcomingConfirmationsCenterProps {
@@ -490,7 +491,7 @@ export default function UpcomingConfirmationsCenter({
                               className="text-sm font-medium mt-1 leading-snug break-words"
                               style={{ color: theme.textSecondary }}
                             >
-                              {booking.service?.name ?? 'Serviço'}
+                              {formatBookingServicesLabel(booking)}
                             </p>
                           </div>
 

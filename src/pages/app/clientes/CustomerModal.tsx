@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../integrations/supabase/client';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 
 interface CustomerModalProps {
   customer: any;
@@ -27,6 +28,7 @@ export function CustomerModal({ customer, onClose, tenantId }: CustomerModalProp
         .select(`
           id, scheduled_at, status, amount_total, amount_paid, payment_mode, payment_status, notes,
           services (name),
+          booking_services (service_name, sort_order),
           professionals (name)
         `)
         .eq('tenant_id', tenantId)
@@ -331,7 +333,7 @@ export function CustomerModal({ customer, onClose, tenantId }: CustomerModalProp
                             {format(new Date(b.scheduled_at), "dd/MM/yyyy 'às' HH:mm")}
                           </td>
                           <td className="py-3.5 px-4 font-semibold" style={{ color: isLight ? '#0F172A' : theme.textPrimary }}>
-                            {b.services?.name || '---'}
+                            {formatBookingServicesLabel(b, b.services?.name || '---')}
                           </td>
                           <td className="py-3.5 px-4 font-medium" style={{ color: isLight ? '#475569' : theme.textSecondary }}>
                             {b.professionals?.name || 'Qualquer'}

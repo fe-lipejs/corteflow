@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle2, MessageCircle, ArrowRight, AlertCircle } from 'lucide-react';
 import { useTenantPortalTheme } from '../../hooks/useTenantPortalTheme';
 import { PortalLoadingScreen } from '../../components/public/PortalLoadingScreen';
+import { formatBookingServicesLabel } from '../../lib/bookingServices';
 
 export default function SuccessBooking() {
   const slugFromHook = useTenantSlug();
@@ -176,18 +177,22 @@ export default function SuccessBooking() {
           setIsConfirmed(true);
 
           const scheduledDate = new Date(bookingData.scheduled_at);
+          const totalDurationMin = Number(bookingData.duration_minutes) || Number((bookingData.services as any)?.duration_minutes) || 0;
+          const endDate = totalDurationMin > 0 ? new Date(scheduledDate.getTime() + totalDurationMin * 60000) : null;
           const dateStr = scheduledDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
           const fullDateStr = scheduledDate.toLocaleDateString('pt-BR', {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
           });
-          const timeStr = scheduledDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          const startTimeStr = scheduledDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          const endTimeStr = endDate ? endDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+          const timeStr = endTimeStr ? `${startTimeStr}–${endTimeStr}` : startTimeStr;
 
           setBooking({
             id: bookingData.id,
             order_number: bookingData.order_number,
-            serviceName: (bookingData.services as any)?.name || 'Serviço',
+            serviceName: formatBookingServicesLabel(bookingData, (bookingData.services as any)?.name || 'Serviço'),
             professionalName: (bookingData.professionals as any)?.name || 'Qualquer profissional',
             date: fullDateStr,
             shortDate: dateStr,

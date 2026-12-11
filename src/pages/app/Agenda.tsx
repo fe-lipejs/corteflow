@@ -236,7 +236,8 @@ export default function Agenda() {
           *,
           customer:customers(id, name, phone, email, segment, total_spent, visit_count, last_visit, past_services),
           professional:professionals(id, name, agenda_color, photo_url),
-          service:services(id, name, duration_minutes, buffer_minutes, color, price, commission_pct)
+          service:services(id, name, duration_minutes, buffer_minutes, color, price, commission_pct),
+          booking_services(id, service_id, service_name, price, home_price_extra, duration_minutes, buffer_minutes, sort_order, is_primary)
         `)
         .eq('id', bookingIdParam)
         .eq('tenant_id', tenantId)

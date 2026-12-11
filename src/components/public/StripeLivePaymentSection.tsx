@@ -259,7 +259,7 @@ export const StripeLivePaymentSection = forwardRef<
         });
         return;
       }
-    } catch (_) {}
+    } catch (_) { }
 
     resolve({
       status: "cancelled_modal",

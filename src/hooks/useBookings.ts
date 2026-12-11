@@ -61,6 +61,17 @@ export interface Booking {
   };
   professional?: { id: string; name: string; agenda_color: string; photo_url?: string | null };
   service?: { id: string; name: string; duration_minutes: number; buffer_minutes: number; color?: string | null; price: number; commission_pct?: number };
+  booking_services?: Array<{
+    id?: string;
+    service_id: string;
+    service_name: string;
+    price: number;
+    home_price_extra?: number;
+    duration_minutes: number;
+    buffer_minutes?: number;
+    sort_order: number;
+    is_primary: boolean;
+  }>;
 }
 
 export interface CreateBookingInput {
@@ -117,7 +128,8 @@ async function fetchBookings(tenantId: string, from: Date, to: Date, professiona
       *,
       customer:customers(id, name, phone, email, segment, total_spent, visit_count, last_visit, past_services),
       professional:professionals(id, name, agenda_color, photo_url),
-      service:services(id, name, duration_minutes, buffer_minutes, color, price, commission_pct)
+      service:services(id, name, duration_minutes, buffer_minutes, color, price, commission_pct),
+      booking_services(id, service_id, service_name, price, home_price_extra, duration_minutes, buffer_minutes, sort_order, is_primary)
     `)
     .eq('tenant_id', tenantId)
     .gte('scheduled_at', from.toISOString())
@@ -148,7 +160,8 @@ async function fetchUpcomingCenterBookings(tenantId: string, professionalId?: st
       *,
       customer:customers(id, name, phone, email, segment, total_spent, visit_count, last_visit, past_services),
       professional:professionals(id, name, agenda_color, photo_url),
-      service:services(id, name, duration_minutes, buffer_minutes, color, price, commission_pct)
+      service:services(id, name, duration_minutes, buffer_minutes, color, price, commission_pct),
+      booking_services(id, service_id, service_name, price, home_price_extra, duration_minutes, buffer_minutes, sort_order, is_primary)
     `)
     .eq('tenant_id', tenantId)
     .gte('scheduled_at', pastLookback.toISOString())

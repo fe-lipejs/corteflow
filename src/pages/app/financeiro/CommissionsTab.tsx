@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 import { supabase } from '../../../integrations/supabase/client';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { formatCurrencyBRL } from '../../../services/financialService';
+import { formatBookingServicesLabel } from '../../../lib/bookingServices';
 
 interface Props {
   tenantId: string;
@@ -46,7 +47,7 @@ export function CommissionsTab({
           status,
           professional_id,
           professionals(name),
-          bookings(services(name))
+          bookings(services(name), booking_services(service_name, sort_order))
         `)
         .eq('tenant_id', tenantId)
         .eq('type', 'expense')
@@ -182,7 +183,7 @@ export function CommissionsTab({
                         <span className="truncate">{c.professionals?.name || 'Profissional'}</span>
                       </p>
                       <p className="text-xs mt-0.5 truncate" style={{ color: isLight ? '#64748B' : theme.textSecondary }}>
-                        {c.bookings?.services?.name || 'Atendimento'}
+                        {formatBookingServicesLabel(c.bookings, c.bookings?.services?.name || 'Atendimento')}
                       </p>
                     </div>
 
@@ -278,7 +279,7 @@ export function CommissionsTab({
                       {c.professionals?.name || 'Profissional'}
                     </td>
                     <td className="p-4 text-sm" style={{ color: isLight ? '#475569' : theme.textSecondary }}>
-                      {c.bookings?.services?.name || 'Atendimento'}
+                      {formatBookingServicesLabel(c.bookings, c.bookings?.services?.name || 'Atendimento')}
                     </td>
                     <td className="p-4 text-sm text-right font-bold whitespace-nowrap" style={{ color: theme.error }}>
                       -{formatCurrencyBRL(Number(c.amount || 0))}

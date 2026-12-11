@@ -396,6 +396,7 @@ export async function dispatchBookingPushEvent(
         payment_status,
         customers(name),
         services(name, price),
+        booking_services(service_name, sort_order),
         professionals(id, name, auth_user_id, permissions)
       `)
       .eq("id", bookingId)
@@ -467,7 +468,13 @@ export async function dispatchBookingPushEvent(
     for (const pf of prefs || []) prefMap.set(pf.user_id, pf);
 
     const customerName = (booking.customers as any)?.name || "Cliente";
-    const serviceName = (booking.services as any)?.name || "Serviço";
+    const bookingServicesList = Array.isArray((booking as any).booking_services)
+      ? [...(booking as any).booking_services].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      : [];
+    const serviceName =
+      bookingServicesList.length > 0
+        ? bookingServicesList.map((bs: any) => bs.service_name).filter(Boolean).join(" + ")
+        : (booking.services as any)?.name || "Serviço";
     const proName = (booking.professionals as any)?.name || "Qualquer profissional";
     const { dateParam, formattedTime } = formatSaoPauloDateTime(booking.scheduled_at);
     const targetUrl = `/admin/agenda?bookingId=${booking.id}&date=${dateParam}`;

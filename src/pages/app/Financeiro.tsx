@@ -51,6 +51,7 @@ import type {
   ExpensePayable,
   PayObligationInput,
 } from '../../types/financial';
+import { formatBookingServicesLabel } from '../../lib/bookingServices';
 
 export default function Financeiro() {
   const { theme } = useTheme();
@@ -175,7 +176,8 @@ export default function Financeiro() {
             service_id,
             professional_id,
             customers (name),
-            services (name)
+            services (name),
+            booking_services (service_name, sort_order)
           )
         `)
         .eq('tenant_id', tenantId)
@@ -202,7 +204,8 @@ export default function Financeiro() {
             bookings (
               professional_id,
               customers (name),
-              services (name)
+              services (name),
+              booking_services (service_name, sort_order)
             )
           )
         `)
@@ -224,7 +227,8 @@ export default function Financeiro() {
           payment_mode,
           professional_id,
           customers (name),
-          services (name)
+          services (name),
+          booking_services (service_name, sort_order)
         `)
         .eq('tenant_id', tenantId)
         .eq('status', 'completed')
@@ -292,7 +296,7 @@ export default function Financeiro() {
           method: methodLabel,
           date: p.created_at,
           customer_name: p.bookings?.customers?.name || 'Cliente',
-          description: p.bookings?.services?.name || 'Serviço Online',
+          description: formatBookingServicesLabel(p.bookings, p.bookings?.services?.name || 'Serviço Online'),
           isManual: false,
         });
       });
@@ -319,7 +323,7 @@ export default function Financeiro() {
           method: 'Estorno (Online)',
           date: r.created_at,
           customer_name: r.payments?.bookings?.customers?.name || 'Cliente',
-          description: `Estorno: ${r.payments?.bookings?.services?.name || 'Serviço'}`,
+          description: `Estorno: ${formatBookingServicesLabel(r.payments?.bookings, r.payments?.bookings?.services?.name || 'Serviço')}`,
           category: 'Estornos',
           isManual: false,
         });
@@ -391,7 +395,7 @@ export default function Financeiro() {
             method,
             date: b.scheduled_at,
             customer_name: b.customers?.name || 'Cliente',
-            description: b.services?.name || 'Atendimento Concluído',
+            description: formatBookingServicesLabel(b, b.services?.name || 'Atendimento Concluído'),
             professional_id: b.professional_id,
             isManual: false,
           });
