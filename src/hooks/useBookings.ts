@@ -95,6 +95,18 @@ export interface CreateBookingInput {
   client_lat?: number | null;
   client_lng?: number | null;
   travel_fee?: number;
+
+  // Multi-service items (optional; defaults to primary service when omitted)
+  selected_services?: Array<{
+    service_id: string;
+    service_name: string;
+    price: number;
+    home_price_extra?: number;
+    duration_minutes: number;
+    buffer_minutes?: number;
+    sort_order: number;
+    is_primary: boolean;
+  }>;
 }
 
 // ─── Status config ────────────────────────────────────────────────────────────
@@ -308,6 +320,28 @@ export function useCreateBooking(tenantId: string) {
         .select('*').single();
       if (error) throw error;
       if (data?.id) {
+        if (Array.isArray(input.selected_services) && input.selected_services.length > 0) {
+          const bsRows = input.selected_services.map((item, idx) => ({
+            tenant_id: tenantId,
+            booking_id: data.id,
+            service_id: item.service_id,
+            service_name: item.service_name || 'Serviço',
+            price: Number(item.price || 0),
+            home_price_extra: Number(item.home_price_extra || 0),
+            duration_minutes: Number(item.duration_minutes) || 30,
+            buffer_minutes: Number(item.buffer_minutes || 0),
+            sort_order: idx,
+            is_primary: idx === 0,
+          }));
+          const { error: bsErr } = await (supabase as any)
+            .from('booking_services')
+            .insert(bsRows);
+          if (bsErr) {
+            await supabase.from('bookings').delete().eq('id', data.id);
+            throw bsErr;
+          }
+        }
+
         supabase.functions
           .invoke('push-notifications', {
             body: {

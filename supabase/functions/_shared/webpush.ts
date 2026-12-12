@@ -397,7 +397,8 @@ export async function dispatchBookingPushEvent(
         customers(name),
         services(name, price),
         booking_services(service_name, sort_order),
-        professionals(id, name, auth_user_id, permissions)
+        professionals(id, name, auth_user_id, permissions),
+        tenants(owner_user_id)
       `)
       .eq("id", bookingId)
       .maybeSingle();
@@ -505,21 +506,43 @@ export async function dispatchBookingPushEvent(
     const vapid = await getOrProvisionVapidCredentials(supabaseAdmin);
     const minutesUntilBooking =
       (new Date(booking.scheduled_at).getTime() - Date.now()) / (60 * 1000);
+    const tenantOwnerId = (booking.tenants as any)?.owner_user_id ?? null;
 
     for (const sub of subscriptions) {
+      if (sub.tenant_id !== tenantId) {
+        skipped++;
+        continue;
+      }
+
       const userId = sub.user_id;
       const userProfile = profileMap.get(userId);
       const userTenantRole = tenantUserMap.get(userId)?.role;
       const userPro = proByUserId.get(userId);
       const userPref = prefMap.get(userId);
 
+      // 0. Defesa em profundidade: garante que o dono desta inscrição Push pertence ativamente a este tenant
+      const belongsToTenant =
+        userId === tenantOwnerId ||
+        userProfile?.tenant_id === tenantId ||
+        tenantUserMap.has(userId) ||
+        proByUserId.has(userId);
+
+      if (!belongsToTenant) {
+        skipped++;
+        await supabaseAdmin
+          .from("push_subscriptions")
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq("id", sub.id);
+        continue;
+      }
+
       // 1. Check professional scope isolation
       const effectiveRole = userTenantRole || userProfile?.role;
       const isOwnerOrManager =
+        userId === tenantOwnerId ||
         effectiveRole === "owner" ||
         effectiveRole === "admin" ||
-        effectiveRole === "manager" ||
-        userProfile?.role === "super_admin";
+        effectiveRole === "manager";
 
       if (!isOwnerOrManager && userPro) {
         const canViewAll = Boolean(userPro.permissions?.["agenda.visualizar_todos"]);

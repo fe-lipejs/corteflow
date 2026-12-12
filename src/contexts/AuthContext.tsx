@@ -276,11 +276,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const deactivateCurrentDevicePushOnLogout = async () => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    try {
+      const reg = await Promise.race([
+        navigator.serviceWorker.getRegistration(),
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1500)),
+      ]);
+      const sub = await reg?.pushManager?.getSubscription();
+      if (!sub?.endpoint) return;
+
+      const endpoint = sub.endpoint;
+      // 1. Desativa no banco para o usuário atual (via Edge Function + fallback direto) antes de encerrar a sessão
+      await Promise.race([
+        (async () => {
+          await supabase.functions
+            .invoke('push-notifications', {
+              body: { action: 'unsubscribe_device', endpoint },
+            })
+            .catch(() => {});
+          if (user?.id) {
+            await (supabase as any)
+              .from('push_subscriptions')
+              .update({ is_active: false, updated_at: new Date().toISOString() })
+              .eq('user_id', user.id)
+              .eq('endpoint', endpoint);
+          }
+        })(),
+        new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+      ]);
+
+      // 2. Revoga o token Push local no navegador/SO para que este aparelho nunca receba push da conta desconectada
+      await sub.unsubscribe().catch(() => {});
+    } catch {
+      // Nunca bloquear o logout em caso de falha de rede ou navegador
+    }
+  };
+
   const signOut = async () => {
     if (permChannelRef.current) {
       supabase.removeChannel(permChannelRef.current);
       permChannelRef.current = null;
     }
+    await deactivateCurrentDevicePushOnLogout();
     await supabase.auth.signOut();
   };
 

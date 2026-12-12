@@ -138,20 +138,44 @@ serve(async (req) => {
 
             if (!dayBookings || dayBookings.length === 0) continue;
 
+            const { data: tenantRow } = await supabaseAdmin
+              .from("tenants")
+              .select("owner_user_id")
+              .eq("id", tId)
+              .maybeSingle();
+            const tenantOwnerId = tenantRow?.owner_user_id ?? null;
+
             const userIds = Array.from(new Set(tSubs.map((s: any) => s.user_id)));
-            const { data: prefs } = await supabaseAdmin
-              .from("push_notification_preferences")
-              .select("*")
-              .eq("tenant_id", tId)
-              .in("user_id", userIds);
+            const [{ data: prefs }, { data: profiles }, { data: tenantUsers }, { data: pros }] =
+              await Promise.all([
+                supabaseAdmin
+                  .from("push_notification_preferences")
+                  .select("*")
+                  .eq("tenant_id", tId)
+                  .in("user_id", userIds),
+                supabaseAdmin
+                  .from("profiles")
+                  .select("id, tenant_id, role")
+                  .in("id", userIds),
+                supabaseAdmin
+                  .from("tenant_users")
+                  .select("user_id, role, status")
+                  .eq("tenant_id", tId)
+                  .eq("status", "active")
+                  .in("user_id", userIds),
+                supabaseAdmin
+                  .from("professionals")
+                  .select("id, auth_user_id, permissions")
+                  .eq("tenant_id", tId),
+              ]);
 
             const prefMap = new Map<string, any>();
             for (const pf of prefs || []) prefMap.set(pf.user_id, pf);
 
-            const { data: pros } = await supabaseAdmin
-              .from("professionals")
-              .select("id, auth_user_id, permissions")
-              .eq("tenant_id", tId);
+            const profileMap = new Map<string, any>();
+            for (const pr of profiles || []) profileMap.set(pr.id, pr);
+
+            const tenantUserSet = new Set<string>((tenantUsers || []).map((tu: any) => tu.user_id));
 
             const proByUser = new Map<string, any>();
             for (const p of pros || []) {
@@ -159,6 +183,21 @@ serve(async (req) => {
             }
 
             for (const sub of tSubs) {
+              const userProf = profileMap.get(sub.user_id);
+              const belongsToTenant =
+                sub.user_id === tenantOwnerId ||
+                userProf?.tenant_id === tId ||
+                tenantUserSet.has(sub.user_id) ||
+                proByUser.has(sub.user_id);
+
+              if (!belongsToTenant) {
+                await supabaseAdmin
+                  .from("push_subscriptions")
+                  .update({ is_active: false, updated_at: new Date().toISOString() })
+                  .eq("id", sub.id);
+                continue;
+              }
+
               const pref = prefMap.get(sub.user_id);
               if (pref && (pref.push_enabled === false || pref.notify_daily_summary === false)) {
                 continue;
@@ -285,7 +324,48 @@ serve(async (req) => {
         );
       }
 
+      // Validação estrita de vínculo: impede que qualquer usuário (inclusive admin externo) inscreva seu celular num salão ao qual não pertence
+      const [{ data: tenantCheck }, { data: profileCheck }, { data: tuCheck }, { data: proCheck }] =
+        await Promise.all([
+          supabaseAdmin.from("tenants").select("id, owner_user_id").eq("id", tenantId).maybeSingle(),
+          supabaseAdmin.from("profiles").select("id, tenant_id, role").eq("id", user.id).maybeSingle(),
+          supabaseAdmin
+            .from("tenant_users")
+            .select("user_id")
+            .eq("tenant_id", tenantId)
+            .eq("user_id", user.id)
+            .eq("status", "active")
+            .maybeSingle(),
+          supabaseAdmin
+            .from("professionals")
+            .select("id")
+            .eq("tenant_id", tenantId)
+            .eq("auth_user_id", user.id)
+            .maybeSingle(),
+        ]);
+
+      const belongsToTenant =
+        Boolean(tenantCheck && tenantCheck.owner_user_id === user.id) ||
+        Boolean(profileCheck && profileCheck.tenant_id === tenantId) ||
+        Boolean(tuCheck) ||
+        Boolean(proCheck);
+
+      if (!belongsToTenant) {
+        return new Response(
+          JSON.stringify({ error: "Você não pertence a este estabelecimento para ativar notificações Push nele." }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 403 }
+        );
+      }
+
       const nowIso = new Date().toISOString();
+
+      // REGRA DE ISOLAMENTO DE APARELHO FÍSICO:
+      // Um mesmo endpoint físico do navegador/PWA só pode estar ativo em UMA conta/salão por vez.
+      // Desativa imediatamente qualquer vínculo anterior desse mesmo endpoint em outros salões ou outros usuários.
+      await supabaseAdmin
+        .from("push_subscriptions")
+        .update({ is_active: false, updated_at: nowIso })
+        .eq("endpoint", subscription.endpoint);
 
       const { data: subRow, error: subErr } = await supabaseAdmin
         .from("push_subscriptions")
@@ -324,6 +404,29 @@ serve(async (req) => {
 
       return new Response(
         JSON.stringify({ success: true, subscription: subRow, device: subRow }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ── 4B. Unsubscribe Device on Logout / Manual Revocation ────────────────────
+    if (action === "unsubscribe_device") {
+      const { endpoint } = body;
+      if (!endpoint) {
+        return new Response(
+          JSON.stringify({ error: "endpoint é obrigatório." }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      await supabaseAdmin
+        .from("push_subscriptions")
+        .update({ is_active: false, updated_at: nowIso })
+        .eq("user_id", user.id)
+        .eq("endpoint", endpoint);
+
+      return new Response(
+        JSON.stringify({ success: true }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

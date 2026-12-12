@@ -1,13 +1,31 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, Check, Search, Clock, Calendar, Plus } from 'lucide-react';
+import {
+  X,
+  Loader2,
+  Check,
+  Search,
+  Clock,
+  Calendar,
+  Plus,
+  PlusCircle,
+  ChevronRight,
+  Scissors,
+  AlertTriangle,
+} from 'lucide-react';
 import { format, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import { supabase } from '../../../integrations/supabase/client';
 import { useBookingsByDay, type CreateBookingInput } from '../../../hooks/useBookings';
 import type { Service } from '../../../hooks/useServices';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { generateAvailableSlots, resolveEffectiveBusinessHoursForDate } from '../../../lib/availability';
+import {
+  generateAvailableSlots,
+  resolveEffectiveBusinessHoursForDate,
+  buildSequentialServiceSchedule,
+  validateMultiServiceSequenceAtTime,
+} from '../../../lib/availability';
+import { formatDurationCompact } from '../../../lib/bookingServices';
 import {
   buildHorizonDateList,
   CAROUSEL_LOAD_MORE_STEP,
@@ -34,7 +52,11 @@ interface Props {
   isLoading?: boolean;
 }
 
-const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 });
+const fmt = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 2,
+});
 
 export default function BookingModal({
   tenantId,
@@ -54,6 +76,11 @@ export default function BookingModal({
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [additionalServices, setAdditionalServices] = useState<Service[]>([]);
+  const [showAddServicePicker, setShowAddServicePicker] = useState(false);
+  const [addServiceSearch, setAddServiceSearch] = useState('');
+  const [addServiceFeedback, setAddServiceFeedback] = useState<string | null>(null);
+
   const [selectedPro, setSelectedPro] = useState<any | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const today = startOfDay(new Date());
@@ -78,6 +105,49 @@ export default function BookingModal({
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
+  const activeCatalogServices = useMemo(
+    () => services.filter((s) => s && s.active !== false),
+    [services]
+  );
+
+  const selectedServicesList = useMemo(
+    () => (selectedService ? [selectedService, ...additionalServices] : []),
+    [selectedService, additionalServices]
+  );
+
+  const totalPrice = useMemo(
+    () => selectedServicesList.reduce((acc, s) => acc + Number(s?.price || 0), 0),
+    [selectedServicesList]
+  );
+
+  const totalDurationMinutes = useMemo(
+    () =>
+      selectedServicesList.reduce((acc, s, idx) => {
+        const dur = Number(s?.duration_minutes) || 30;
+        const interBuf = idx < selectedServicesList.length - 1 ? Number(s?.buffer_minutes || 0) : 0;
+        return acc + dur + interBuf;
+      }, 0),
+    [selectedServicesList]
+  );
+
+  const finalBufferMinutes = useMemo(
+    () =>
+      selectedServicesList.length > 0
+        ? Number(selectedServicesList[selectedServicesList.length - 1]?.buffer_minutes || 0)
+        : 0,
+    [selectedServicesList]
+  );
+
+  const allServicesLabel = useMemo(
+    () => selectedServicesList.map((s) => s.name).filter(Boolean).join(' + '),
+    [selectedServicesList]
+  );
+
+  const sequentialSchedule = useMemo(() => {
+    if (!selectedDate || !selectedTime || selectedServicesList.length === 0) return null;
+    return buildSequentialServiceSchedule(selectedDate, selectedTime, selectedServicesList);
+  }, [selectedDate, selectedTime, selectedServicesList]);
+
   // Caso o limite carregue/atualize e a data inicial esteja fora do horizonte permitido, ajusta para hoje
   useEffect(() => {
     if (!isDateWithinBookingHorizon(selectedDate, maxAdvanceDays)) {
@@ -91,11 +161,19 @@ export default function BookingModal({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (showAddServicePicker) {
+          e.stopPropagation();
+          setShowAddServicePicker(false);
+          setAddServiceFeedback(null);
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
+  }, [onClose, showAddServicePicker]);
 
   // Search customers
   useEffect(() => {
@@ -169,7 +247,7 @@ export default function BookingModal({
     return list;
   }, [professionals, selectedService, availabilityMeta?.professionalServices]);
 
-  // Se o profissional selecionado não executa o novo serviço escolhido, volta para "Qualquer profissional"
+  // Se o profissional selecionado não executa o novo serviço principal escolhido, volta para "Qualquer profissional"
   useEffect(() => {
     if (selectedPro && !activeProfessionals.some((p) => p.id === selectedPro.id)) {
       setSelectedPro(null);
@@ -177,9 +255,24 @@ export default function BookingModal({
     }
   }, [selectedPro, activeProfessionals]);
 
-  // Slots unificados via motor central generateAvailableSlots (respeita expediente, almoço, bloqueios, folgas e conflitos)
+  // Se o dono voltar à Etapa 2 e escolher um profissional específico que não realiza algum serviço adicional, remove o extra incompatível
+  useEffect(() => {
+    if (!selectedPro || additionalServices.length === 0) return;
+    const proSvcs = availabilityMeta?.professionalServices ?? [];
+    const linkedIds = proSvcs
+      .filter((ps: any) => ps.professional_id === selectedPro.id)
+      .map((ps: any) => ps.service_id);
+    if (linkedIds.length === 0) return;
+    const allowedSet = new Set(linkedIds);
+    setAdditionalServices((prev) => {
+      const next = prev.filter((s) => allowedSet.has(s.id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [selectedPro, availabilityMeta?.professionalServices, additionalServices.length]);
+
+  // Slots unificados via motor central generateAvailableSlots (considerando todos os serviços selecionados)
   const rawSlots = useMemo(() => {
-    if (!selectedService) return [];
+    if (!selectedService || selectedServicesList.length === 0) return [];
     if (!isDateWithinBookingHorizon(selectedDate, maxAdvanceDays)) return [];
 
     return generateAvailableSlots(
@@ -193,7 +286,7 @@ export default function BookingModal({
       dayBlocks,
       dayBookings,
       availabilityMeta?.professionalServices ?? [],
-      [selectedService],
+      selectedServicesList,
       'instore',
       null,
       undefined,
@@ -202,6 +295,7 @@ export default function BookingModal({
   }, [
     selectedDate,
     selectedService,
+    selectedServicesList,
     selectedPro,
     activeProfessionals,
     services,
@@ -228,6 +322,117 @@ export default function BookingModal({
       setSelectedTime(match);
     }
   }, [initialDate, selectedDate, availableSlots, selectedTime]);
+
+  const currentMultiServiceValidation = useMemo(() => {
+    if (!selectedDate || !selectedTime || selectedServicesList.length === 0) return null;
+    return validateMultiServiceSequenceAtTime({
+      date: selectedDate,
+      startTime: selectedTime,
+      services: selectedServicesList,
+      professionalId: selectedPro ? selectedPro.id : 'any',
+      professionals: activeProfessionals,
+      allServices: services,
+      businessHours,
+      proWorkingHours: availabilityMeta?.professionalWorkingHours ?? [],
+      blockedTimes: dayBlocks,
+      existingBookings: dayBookings,
+      proServices: availabilityMeta?.professionalServices ?? [],
+      serviceLocation: 'instore',
+      specialBusinessHours: availabilityMeta?.specialBusinessHours ?? [],
+    });
+  }, [
+    selectedDate,
+    selectedTime,
+    selectedServicesList,
+    selectedPro,
+    activeProfessionals,
+    services,
+    businessHours,
+    availabilityMeta,
+    dayBlocks,
+    dayBookings,
+  ]);
+
+  const totalExtraCatalogCount = useMemo(() => {
+    if (!selectedService) return 0;
+    return activeCatalogServices.filter((s) => s.id !== selectedService.id).length;
+  }, [selectedService, activeCatalogServices]);
+
+  const candidateAdditionalServices = useMemo(() => {
+    if (!selectedService || !selectedDate || !selectedTime) return [];
+    const addedIds = new Set(additionalServices.map((s) => s.id));
+    const searchLower = addServiceSearch.trim().toLowerCase();
+
+    return activeCatalogServices
+      .filter((s) => {
+        if (s.id === selectedService.id) return false;
+        if (searchLower && !String(s.name || '').toLowerCase().includes(searchLower)) return false;
+        return true;
+      })
+      .map((candidate) => {
+        const isAdded = addedIds.has(candidate.id);
+        const validation = isAdded
+          ? { valid: true, eligibleProIds: [] as string[] }
+          : validateMultiServiceSequenceAtTime({
+              date: selectedDate,
+              startTime: selectedTime,
+              services: [...selectedServicesList, candidate],
+              professionalId: selectedPro ? selectedPro.id : 'any',
+              professionals: activeProfessionals,
+              allServices: services,
+              businessHours,
+              proWorkingHours: availabilityMeta?.professionalWorkingHours ?? [],
+              blockedTimes: dayBlocks,
+              existingBookings: dayBookings,
+              proServices: availabilityMeta?.professionalServices ?? [],
+              serviceLocation: 'instore',
+              specialBusinessHours: availabilityMeta?.specialBusinessHours ?? [],
+            });
+        return { service: candidate, isAdded, validation };
+      })
+      .sort((a, b) => Number(b.isAdded || b.validation.valid) - Number(a.isAdded || a.validation.valid));
+  }, [
+    selectedService,
+    selectedDate,
+    selectedTime,
+    additionalServices,
+    selectedServicesList,
+    activeCatalogServices,
+    addServiceSearch,
+    selectedPro,
+    activeProfessionals,
+    services,
+    businessHours,
+    availabilityMeta,
+    dayBlocks,
+    dayBookings,
+  ]);
+
+  const handleTryAddAdditionalService = (
+    candidate: Service,
+    validation: { valid: boolean; message?: string }
+  ) => {
+    setError(null);
+    if (additionalServices.length >= 5) {
+      setAddServiceFeedback('Limite máximo de 5 serviços extras neste agendamento.');
+      return;
+    }
+    if (!validation.valid) {
+      setAddServiceFeedback(
+        validation.message ||
+          'Essa combinação ultrapassa o horário disponível. Escolha outro horário ou remova o serviço adicional.'
+      );
+      return;
+    }
+    setAdditionalServices((prev) => [...prev, candidate]);
+    setAddServiceFeedback(null);
+  };
+
+  const handleRemoveAdditionalService = (serviceIdToRemove: string) => {
+    setAdditionalServices((prev) => prev.filter((s) => s.id !== serviceIdToRemove));
+    setAddServiceFeedback(null);
+    setError(null);
+  };
 
   const handleCreateCustomer = async () => {
     if (!newCustomerName.trim() || !newCustomerPhone.trim()) {
@@ -276,6 +481,13 @@ export default function BookingModal({
       setError('A data selecionada está fora da antecedência máxima configurada.');
       return;
     }
+    if (currentMultiServiceValidation && !currentMultiServiceValidation.valid) {
+      setError(
+        currentMultiServiceValidation.message ||
+          'Essa combinação de serviços não cabe no horário selecionado. Escolha outro horário ou remova um serviço.'
+      );
+      return;
+    }
 
     setError(null);
     try {
@@ -285,12 +497,17 @@ export default function BookingModal({
 
       let resolvedPro = selectedPro;
       if (!resolvedPro) {
-        const chosenSlot = rawSlots.find((s) => s.time === selectedTime && s.available);
-        if (chosenSlot?.availableProIds?.length) {
-          const pickedId = chosenSlot.availableProIds[0];
+        if (currentMultiServiceValidation?.eligibleProIds?.length) {
+          const pickedId = currentMultiServiceValidation.eligibleProIds[0];
           resolvedPro = activeProfessionals.find((p) => p.id === pickedId) ?? null;
-        } else if (activeProfessionals.length > 0) {
-          resolvedPro = activeProfessionals[0];
+        } else {
+          const chosenSlot = rawSlots.find((s) => s.time === selectedTime && s.available);
+          if (chosenSlot?.availableProIds?.length) {
+            const pickedId = chosenSlot.availableProIds[0];
+            resolvedPro = activeProfessionals.find((p) => p.id === pickedId) ?? null;
+          } else if (activeProfessionals.length > 0) {
+            resolvedPro = activeProfessionals[0];
+          }
         }
       }
 
@@ -305,11 +522,21 @@ export default function BookingModal({
         payment_method: paymentMethod,
         confirmation_status: confirmationStatus,
         booking_source: 'manual',
-        amount_total: selectedService.price,
-        duration_minutes: selectedService.duration_minutes,
-        buffer_minutes: selectedService.buffer_minutes,
+        amount_total: totalPrice,
+        duration_minutes: totalDurationMinutes,
+        buffer_minutes: finalBufferMinutes,
         pro_color: safeProColor,
         notes: notes.trim() || undefined,
+        selected_services: selectedServicesList.map((svc, idx) => ({
+          service_id: svc.id,
+          service_name: svc.name,
+          price: Number(svc.price || 0),
+          home_price_extra: 0,
+          duration_minutes: Number(svc.duration_minutes) || 30,
+          buffer_minutes: Number(svc.buffer_minutes || 0),
+          sort_order: idx,
+          is_primary: idx === 0,
+        })),
       });
     } catch (err: any) {
       console.error('Erro ao criar agendamento:', err);
@@ -321,7 +548,7 @@ export default function BookingModal({
   const STEPS = ['Serviço', 'Profissional', 'Horário', 'Confirmar'];
 
   return createPortal(
-    <div className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 bg-black/55 backdrop-blur-[2px]">
+    <div className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 bg-black/55 backdrop-blur-[2px] overscroll-none">
       <div
         className="relative w-full max-w-lg md:rounded-3xl rounded-t-[28px] border shadow-2xl flex flex-col h-full max-h-full md:h-auto md:max-h-[90dvh] overflow-hidden"
         style={{
@@ -348,7 +575,7 @@ export default function BookingModal({
             </div>
             <button
               onClick={onClose}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-black/10 shrink-0"
+              className="w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-black/10 shrink-0 cursor-pointer"
               style={{ color: 'var(--theme-text-secondary)' }}
             >
               <X className="w-5 h-5" />
@@ -374,58 +601,57 @@ export default function BookingModal({
               <p className="text-xs font-bold uppercase tracking-wider mb-1 opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
                 Escolha o serviço
               </p>
-              {services
-                .filter((s) => s.active)
-                .map((svc) => {
-                  const isSelected = selectedService?.id === svc.id;
-                  const svcHex = sanitizeHexColor(svc.color, theme.accent);
-                  return (
+              {activeCatalogServices.map((svc) => {
+                const isSelected = selectedService?.id === svc.id;
+                const svcHex = sanitizeHexColor(svc.color, theme.accent);
+                return (
+                  <div
+                    key={svc.id}
+                    onClick={() => {
+                      setSelectedService(svc);
+                      setAdditionalServices((prev) => prev.filter((item) => item.id !== svc.id));
+                      setSelectedTime(null);
+                    }}
+                    className="flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-colors"
+                    style={{
+                      borderColor: isSelected ? 'var(--theme-accent)' : 'var(--theme-border)',
+                      background: isSelected ? 'var(--theme-calendar-available-bg)' : 'var(--theme-bg-hover)',
+                    }}
+                  >
+                    {svc.photo_url ? (
+                      <img src={svc.photo_url} alt={svc.name} className="w-11 h-11 rounded-xl object-cover shrink-0" />
+                    ) : (
+                      <div
+                        className="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center"
+                        style={{ background: `${svcHex}20` }}
+                      >
+                        <div className="w-3 h-3 rounded-full" style={{ background: svcHex }} />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm" style={{ color: 'var(--theme-text-primary)' }}>
+                        {svc.name}
+                      </p>
+                      <p className="text-xs mt-0.5 opacity-75" style={{ color: 'var(--theme-text-secondary)' }}>
+                        {svc.duration_minutes} min {svc.buffer_minutes > 0 && `+ ${svc.buffer_minutes} min buffer`}
+                      </p>
+                    </div>
+                    <p className="font-bold text-sm shrink-0" style={{ color: 'var(--theme-accent)' }}>
+                      {fmt.format(svc.price)}
+                    </p>
                     <div
-                      key={svc.id}
-                      onClick={() => {
-                        setSelectedService(svc);
-                        setSelectedTime(null);
-                      }}
-                      className="flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-colors"
+                      className="w-5 h-5 rounded-full border flex items-center justify-center transition-colors shrink-0"
                       style={{
-                        borderColor: isSelected ? 'var(--theme-accent)' : 'var(--theme-border)',
-                        background: isSelected ? 'var(--theme-calendar-available-bg)' : 'var(--theme-bg-hover)',
+                        borderColor: isSelected ? 'transparent' : 'var(--theme-border)',
+                        background: isSelected ? 'var(--theme-accent-gradient)' : 'transparent',
                       }}
                     >
-                      {svc.photo_url ? (
-                        <img src={svc.photo_url} alt={svc.name} className="w-11 h-11 rounded-xl object-cover shrink-0" />
-                      ) : (
-                        <div
-                          className="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center"
-                          style={{ background: `${svcHex}20` }}
-                        >
-                          <div className="w-3 h-3 rounded-full" style={{ background: svcHex }} />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-sm" style={{ color: 'var(--theme-text-primary)' }}>
-                          {svc.name}
-                        </p>
-                        <p className="text-xs mt-0.5 opacity-75" style={{ color: 'var(--theme-text-secondary)' }}>
-                          {svc.duration_minutes} min {svc.buffer_minutes > 0 && `+ ${svc.buffer_minutes} min buffer`}
-                        </p>
-                      </div>
-                      <p className="font-bold text-sm shrink-0" style={{ color: 'var(--theme-accent)' }}>
-                        {fmt.format(svc.price)}
-                      </p>
-                      <div
-                        className="w-5 h-5 rounded-full border flex items-center justify-center transition-colors shrink-0"
-                        style={{
-                          borderColor: isSelected ? 'transparent' : 'var(--theme-border)',
-                          background: isSelected ? 'var(--theme-accent-gradient)' : 'transparent',
-                        }}
-                      >
-                        {isSelected && <Check className="w-3 h-3 text-white" />}
-                      </div>
+                      {isSelected && <Check className="w-3 h-3 text-white" />}
                     </div>
-                  );
-                })}
-              {services.length === 0 && (
+                  </div>
+                );
+              })}
+              {activeCatalogServices.length === 0 && (
                 <p className="text-center py-10 text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
                   Nenhum serviço ativo. Cadastre serviços primeiro.
                 </p>
@@ -619,9 +845,30 @@ export default function BookingModal({
 
               {/* Time slots */}
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-3 opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
-                  Escolha o horário em {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
-                </p>
+                <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                  <p className="text-xs font-bold uppercase tracking-wider opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
+                    Escolha o horário em {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
+                  </p>
+                  {additionalServices.length > 0 && (
+                    <div className="flex items-center gap-2 text-[11px] font-semibold">
+                      <span className="truncate max-w-[180px]" style={{ color: 'var(--theme-text-secondary)' }}>
+                        {allServicesLabel} ({formatDurationCompact(totalDurationMinutes)})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdditionalServices([]);
+                          setSelectedTime(null);
+                        }}
+                        className="underline font-bold cursor-pointer shrink-0"
+                        style={{ color: 'var(--theme-accent)' }}
+                      >
+                        Remover extras
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 {availableSlots.length === 0 ? (
                   <div
                     className="text-center py-10 px-4 rounded-2xl"
@@ -630,7 +877,7 @@ export default function BookingModal({
                     <Clock className="w-7 h-7 mx-auto mb-3 opacity-30" />
                     <p className="text-sm font-semibold mb-1">Nenhum horário disponível.</p>
                     <p className="text-xs opacity-70">
-                      Os horários desta data já passaram, estão bloqueados ou lotados. Escolha outro dia.
+                      Os horários desta data já passaram, estão bloqueados ou não comportam a duração total selecionada.
                     </p>
                   </div>
                 ) : (
@@ -667,8 +914,9 @@ export default function BookingModal({
                   </label>
                   {!selectedCustomer && (
                     <button
+                      type="button"
                       onClick={() => setIsCreatingCustomer(!isCreatingCustomer)}
-                      className="text-xs font-bold"
+                      className="text-xs font-bold cursor-pointer"
                       style={{ color: 'var(--theme-accent)' }}
                     >
                       {isCreatingCustomer ? 'Buscar existente' : '+ Novo cliente'}
@@ -696,8 +944,9 @@ export default function BookingModal({
                       </p>
                     </div>
                     <button
+                      type="button"
                       onClick={() => setSelectedCustomer(null)}
-                      className="text-xs font-bold shrink-0"
+                      className="text-xs font-bold shrink-0 cursor-pointer"
                       style={{ color: 'var(--theme-text-secondary)' }}
                     >
                       Trocar
@@ -736,9 +985,10 @@ export default function BookingModal({
                       </p>
                     </div>
                     <button
+                      type="button"
                       onClick={handleCreateCustomer}
                       disabled={creatingCustomer}
-                      className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
+                      className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
                       style={{ background: 'var(--theme-accent-gradient)', color: 'var(--theme-btn-primary-text)' }}
                     >
                       {creatingCustomer ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Cadastrar e selecionar'}
@@ -766,12 +1016,13 @@ export default function BookingModal({
                         {customerResults.map((c) => (
                           <button
                             key={c.id}
+                            type="button"
                             onClick={() => {
                               setSelectedCustomer(c);
                               setCustomerSearch('');
                               setCustomerResults([]);
                             }}
-                            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-black/5 transition-colors text-left"
+                            className="w-full flex items-center gap-3 px-4 py-3 hover:bg-black/5 transition-colors text-left cursor-pointer"
                           >
                             <div
                               className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
@@ -860,37 +1111,162 @@ export default function BookingModal({
                 </div>
               </div>
 
-              {/* Summary */}
+              {/* Summary + Minimalist Multi-Service Inclusion */}
               <div
-                className="rounded-2xl border p-5 space-y-3"
+                className="rounded-2xl border p-5 space-y-3.5"
                 style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-bg-hover)' }}
               >
-                <p className="text-xs font-bold uppercase tracking-wider opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
-                  Resumo
-                </p>
-                {[
-                  { label: 'Serviço', value: selectedService?.name },
-                  { label: 'Profissional', value: selectedPro?.name ?? 'Qualquer disponível' },
-                  { label: 'Data', value: format(selectedDate, "dd 'de' MMMM", { locale: ptBR }) },
-                  { label: 'Horário', value: selectedTime },
-                  { label: 'Duração', value: selectedService ? `${selectedService.duration_minutes} min` : null },
-                  { label: 'Origem', value: 'Manual' },
-                  {
-                    label: 'Pagamento',
-                    value: paymentMethod === 'pix' ? 'PIX' : paymentMethod === 'card' ? 'Cartão' : 'No local',
-                  },
-                  { label: 'Valor', value: selectedService ? fmt.format(selectedService.price) : null },
-                ].map(
-                  (row) =>
-                    row.value && (
-                      <div key={row.label} className="flex items-center justify-between text-sm">
-                        <span style={{ color: 'var(--theme-text-secondary)' }}>{row.label}</span>
-                        <span className="font-semibold" style={{ color: 'var(--theme-text-primary)' }}>
-                          {row.value}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
+                    Resumo
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="text-xs font-bold hover:opacity-80 cursor-pointer"
+                    style={{ color: 'var(--theme-accent)' }}
+                  >
+                    Alterar horário
+                  </button>
+                </div>
+
+                {/* Lista limpa dos serviços selecionados com miniatura */}
+                <div className="divide-y" style={{ borderColor: 'var(--theme-border)' }}>
+                  {(sequentialSchedule?.items ||
+                    selectedServicesList.map((svc) => ({
+                      service: svc,
+                      startTime: selectedTime || '',
+                      endTime: '',
+                      durationMinutes: Number(svc?.duration_minutes) || 30,
+                    }))).map((item, idx) => {
+                    const svcObj = item.service as Service;
+                    const svcHex = sanitizeHexColor(svcObj?.color, theme.accent);
+                    return (
+                      <div
+                        key={`${svcObj?.id || idx}-${idx}`}
+                        className="py-2.5 first:pt-1 flex items-center justify-between gap-3"
+                        style={{ borderColor: 'var(--theme-border)' }}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div
+                            className="w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
+                            style={{ background: `${svcHex}18` }}
+                          >
+                            {svcObj?.photo_url ? (
+                              <img
+                                src={svcObj.photo_url}
+                                alt={svcObj.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Scissors className="w-4 h-4" style={{ color: svcHex }} />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold truncate" style={{ color: 'var(--theme-text-primary)' }}>
+                              {svcObj?.name}
+                            </p>
+                            <p className="text-xs opacity-75" style={{ color: 'var(--theme-text-secondary)' }}>
+                              {selectedServicesList.length > 1 && item.startTime && item.endTime
+                                ? `${item.startTime} às ${item.endTime} · ${formatDurationCompact(item.durationMinutes)}`
+                                : formatDurationCompact(item.durationMinutes)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-sm font-bold" style={{ color: 'var(--theme-text-primary)' }}>
+                            {fmt.format(Number(svcObj?.price || 0))}
+                          </span>
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAdditionalService(svcObj.id)}
+                              aria-label={`Remover ${svcObj?.name}`}
+                              title="Remover serviço"
+                              className="w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer"
+                              style={{
+                                background: 'var(--theme-card-bg)',
+                                border: '1px solid var(--theme-border)',
+                                color: 'var(--theme-text-secondary)',
+                              }}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Botão minimalista estilo Apple com toque suave da cor de destaque */}
+                {totalExtraCatalogCount > 0 && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddServiceFeedback(null);
+                        setShowAddServicePicker(true);
+                      }}
+                      className="group w-full rounded-2xl px-3 py-2.5 flex items-center justify-between gap-3 text-left transition-opacity hover:opacity-90 active:opacity-75 cursor-pointer"
+                      style={{
+                        background: `color-mix(in srgb, ${theme.accent} 10%, transparent)`,
+                      }}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                          style={{
+                            background: `color-mix(in srgb, ${theme.accent} 16%, transparent)`,
+                            color: theme.accent,
+                          }}
+                        >
+                          <PlusCircle className="w-4.5 h-4.5 stroke-[1.75]" />
+                        </div>
+                        <span className="text-sm font-semibold truncate" style={{ color: theme.accent }}>
+                          {additionalServices.length > 0 ? 'Incluir mais um serviço' : 'Incluir outro serviço'}
                         </span>
                       </div>
-                    )
+
+                      <ChevronRight
+                        className="w-4 h-4 shrink-0 opacity-65 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
+                        style={{ color: theme.accent }}
+                      />
+                    </button>
+                  </div>
                 )}
+
+                {/* Metadados da Reserva */}
+                <div className="pt-3 border-t space-y-2.5" style={{ borderColor: 'var(--theme-border)' }}>
+                  {[
+                    { label: 'Profissional', value: selectedPro?.name ?? 'Qualquer disponível' },
+                    { label: 'Data', value: format(selectedDate, "dd 'de' MMMM", { locale: ptBR }) },
+                    {
+                      label: 'Horário',
+                      value:
+                        sequentialSchedule && selectedServicesList.length > 1
+                          ? `${sequentialSchedule.startTime} às ${sequentialSchedule.endTime}`
+                          : selectedTime,
+                    },
+                    { label: 'Duração total', value: formatDurationCompact(totalDurationMinutes) },
+                    {
+                      label: 'Pagamento',
+                      value: paymentMethod === 'pix' ? 'PIX' : paymentMethod === 'card' ? 'Cartão' : 'No local',
+                    },
+                    { label: 'Valor total', value: fmt.format(totalPrice) },
+                  ].map(
+                    (row) =>
+                      row.value && (
+                        <div key={row.label} className="flex items-center justify-between text-sm">
+                          <span style={{ color: 'var(--theme-text-secondary)' }}>{row.label}</span>
+                          <span className="font-semibold" style={{ color: 'var(--theme-text-primary)' }}>
+                            {row.value}
+                          </span>
+                        </div>
+                      )
+                  )}
+                </div>
               </div>
 
               {/* Notes */}
@@ -911,30 +1287,30 @@ export default function BookingModal({
                   placeholder="Preferências, alergias, detalhes..."
                 />
               </div>
-
-              {error && <p className="text-red-400 text-sm">{error}</p>}
             </div>
           )}
         </div>
 
         {/* Footer */}
         <div className="flex flex-col gap-3 p-6 pt-4 shrink-0 border-t" style={{ borderColor: 'var(--theme-border)' }}>
-          {error && <p className="text-red-500 text-xs text-center">{error}</p>}
+          {error && <p className="text-red-500 text-xs text-center font-medium">{error}</p>}
           <div className="flex gap-3 w-full">
             <button
+              type="button"
               onClick={() => (step > 1 ? setStep((s) => (s - 1) as any) : onClose())}
-              className="flex-1 py-3.5 rounded-xl border font-semibold text-sm transition-opacity hover:opacity-80"
+              className="flex-1 py-3.5 rounded-xl border font-semibold text-sm transition-opacity hover:opacity-80 cursor-pointer"
               style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text-secondary)' }}
             >
               {step === 1 ? 'Cancelar' : 'Voltar'}
             </button>
             <button
+              type="button"
               onClick={() => {
                 if (step < 4) setStep((s) => (s + 1) as any);
                 else handleSubmit();
               }}
               disabled={(step === 1 && !selectedService) || (step === 3 && !selectedTime) || isLoading}
-              className="flex-1 py-3.5 rounded-xl font-bold text-sm transition-opacity disabled:opacity-40 flex items-center justify-center gap-2"
+              className="flex-1 py-3.5 rounded-xl font-bold text-sm transition-opacity disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
               style={{ background: 'var(--theme-accent-gradient)', color: 'var(--theme-btn-primary-text)' }}
             >
               {isLoading ? (
@@ -951,6 +1327,226 @@ export default function BookingModal({
             </button>
           </div>
         </div>
+
+        {/* Popup / Sheet Interno: Incluir Outro Serviço (com miniatura dos serviços) */}
+        {showAddServicePicker && step === 4 && (
+          <div
+            className="absolute inset-0 z-30 flex flex-col overflow-hidden"
+            style={{ background: 'var(--theme-card-bg)' }}
+          >
+            {/* Header do Popup */}
+            <div
+              className="px-6 py-4 sm:p-6 sm:pb-4 border-b flex items-start justify-between gap-3 shrink-0"
+              style={{ borderColor: 'var(--theme-border)' }}
+            >
+              <div>
+                <h3 className="font-serif text-lg sm:text-xl font-bold" style={{ color: 'var(--theme-text-primary)' }}>
+                  Incluir outro serviço
+                </h3>
+                <p className="text-xs mt-1 opacity-80" style={{ color: 'var(--theme-text-secondary)' }}>
+                  Realizado logo em seguida com{' '}
+                  <strong style={{ color: 'var(--theme-text-primary)' }}>
+                    {selectedPro?.name ?? 'o mesmo profissional'}
+                  </strong>
+                  , no mesmo agendamento.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddServicePicker(false);
+                  setAddServiceFeedback(null);
+                }}
+                aria-label="Fechar"
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors hover:bg-black/10 cursor-pointer"
+                style={{ color: 'var(--theme-text-secondary)' }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Busca opcional quando há mais de 6 serviços extras */}
+            {totalExtraCatalogCount > 6 && (
+              <div className="px-6 pt-3.5 shrink-0">
+                <div className="relative">
+                  <Search
+                    className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ color: 'var(--theme-text-secondary)' }}
+                  />
+                  <input
+                    type="text"
+                    value={addServiceSearch}
+                    onChange={(e) => setAddServiceSearch(e.target.value)}
+                    placeholder="Buscar serviço..."
+                    className="w-full h-10 rounded-xl border pl-10 pr-3 text-xs sm:text-sm focus:outline-none"
+                    style={{
+                      background: 'var(--theme-input-bg)',
+                      borderColor: 'var(--theme-input-border)',
+                      color: 'var(--theme-input-text)',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Alerta amigável se não couber no horário */}
+            {addServiceFeedback && (
+              <div className="px-6 pt-3 shrink-0">
+                <div
+                  className="rounded-2xl border p-3 text-xs font-medium space-y-1.5"
+                  style={{
+                    borderColor: 'rgba(239, 68, 68, 0.35)',
+                    background: 'rgba(239, 68, 68, 0.08)',
+                    color: '#EF4444',
+                  }}
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{addServiceFeedback}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddServicePicker(false);
+                      setAddServiceFeedback(null);
+                      setStep(3);
+                    }}
+                    className="text-[11px] font-bold underline cursor-pointer"
+                    style={{ color: '#EF4444' }}
+                  >
+                    Escolher outro horário
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Lista de serviços com miniatura */}
+            <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-2.5">
+              {candidateAdditionalServices.length === 0 ? (
+                <p className="text-xs py-8 text-center" style={{ color: 'var(--theme-text-secondary)' }}>
+                  Nenhum serviço encontrado.
+                </p>
+              ) : (
+                candidateAdditionalServices.map(({ service: cand, isAdded, validation }) => {
+                  const fits = validation.valid;
+                  const candHex = sanitizeHexColor(cand.color, theme.accent);
+                  return (
+                    <button
+                      key={cand.id}
+                      type="button"
+                      onClick={() => {
+                        if (isAdded) {
+                          handleRemoveAdditionalService(cand.id);
+                        } else {
+                          handleTryAddAdditionalService(cand, validation);
+                        }
+                      }}
+                      className="w-full rounded-2xl border p-3 flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+                      style={{
+                        borderColor: isAdded ? 'var(--theme-accent)' : 'var(--theme-border)',
+                        background: isAdded ? 'var(--theme-calendar-available-bg)' : 'var(--theme-bg-hover)',
+                        opacity: isAdded || fits ? 1 : 0.58,
+                      }}
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div
+                          className="w-12 h-12 rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
+                          style={{ background: `${candHex}18` }}
+                        >
+                          {cand.photo_url ? (
+                            <img
+                              src={cand.photo_url}
+                              alt={cand.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Scissors className="w-4.5 h-4.5" style={{ color: candHex }} />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold truncate" style={{ color: 'var(--theme-text-primary)' }}>
+                            {cand.name}
+                          </p>
+                          <p className="text-xs mt-0.5" style={{ color: 'var(--theme-text-secondary)' }}>
+                            {formatDurationCompact(cand.duration_minutes)} ·{' '}
+                            <strong style={{ color: 'var(--theme-text-primary)' }}>{fmt.format(cand.price)}</strong>
+                          </p>
+                          {!isAdded && !fits && (
+                            <p className="text-[11px] mt-0.5 opacity-80" style={{ color: 'var(--theme-text-secondary)' }}>
+                              Não cabe neste horário
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <span
+                        className="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 inline-flex items-center gap-1"
+                        style={{
+                          background: isAdded
+                            ? 'var(--theme-accent-gradient)'
+                            : fits
+                              ? `color-mix(in srgb, ${theme.accent} 14%, transparent)`
+                              : 'var(--theme-card-bg)',
+                          color: isAdded
+                            ? 'var(--theme-btn-primary-text)'
+                            : fits
+                              ? theme.accent
+                              : 'var(--theme-text-secondary)',
+                        }}
+                      >
+                        {isAdded ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Incluído</span>
+                          </>
+                        ) : fits ? (
+                          <>
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Incluir</span>
+                          </>
+                        ) : (
+                          <span>Indisponível</span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Rodapé do Popup com Resumo Vivo + Botão Concluir */}
+            <div
+              className="px-6 py-4 border-t flex items-center justify-between gap-4 shrink-0"
+              style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card-bg)' }}
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium truncate" style={{ color: 'var(--theme-text-secondary)' }}>
+                  {selectedServicesList.length}{' '}
+                  {selectedServicesList.length === 1 ? 'serviço' : 'serviços'} ·{' '}
+                  {formatDurationCompact(totalDurationMinutes)}
+                </p>
+                <p className="text-sm sm:text-base font-extrabold leading-tight mt-0.5" style={{ color: 'var(--theme-text-primary)' }}>
+                  {fmt.format(totalPrice)}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddServicePicker(false);
+                  setAddServiceFeedback(null);
+                }}
+                className="px-6 py-3 rounded-xl text-xs sm:text-sm font-bold transition-opacity hover:opacity-90 cursor-pointer shrink-0"
+                style={{
+                  background: 'var(--theme-accent-gradient)',
+                  color: 'var(--theme-btn-primary-text)',
+                }}
+              >
+                Concluir
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>,
     document.body

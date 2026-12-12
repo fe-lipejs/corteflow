@@ -454,45 +454,30 @@ export function usePushNotifications() {
     }
   }, [tenantId, user?.id, queryClient]);
 
-  // Ouvir evento de rotação de chave do Service Worker
+  // Ouvir evento de rotação de chave do Service Worker SOMENTE se este aparelho já estiver registrado e ativo neste tenant
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'RAFFROS_PUSH_SUBSCRIPTION_CHANGED' && Notification.permission === 'granted') {
+      const alreadyActiveHere = (devicesQuery.data ?? []).some(
+        (d) => d.endpoint === currentEndpoint && d.is_active
+      );
+      if (
+        event.data?.type === 'RAFFROS_PUSH_SUBSCRIPTION_CHANGED' &&
+        Notification.permission === 'granted' &&
+        alreadyActiveHere &&
+        profile?.role !== 'super_admin'
+      ) {
         subscribeCurrentDevice().catch(() => {});
       }
     };
     navigator.serviceWorker.addEventListener('message', handleMessage);
     return () => navigator.serviceWorker.removeEventListener('message', handleMessage);
-  }, [subscribeCurrentDevice]);
+  }, [subscribeCurrentDevice, devicesQuery.data, currentEndpoint, profile?.role]);
 
-  // Se o navegador/app instalado já tem permissão 'granted' e uma PushSubscription ativa,
-  // mas ainda não está sincronizado para este tenant no banco, sincroniza silenciosamente
-  useEffect(() => {
-    if (
-      !user?.id ||
-      !tenantId ||
-      !currentEndpoint ||
-      permission !== 'granted' ||
-      devicesQuery.isLoading ||
-      isSubscribing
-    ) {
-      return;
-    }
-    const existing = (devicesQuery.data ?? []).find((d) => d.endpoint === currentEndpoint);
-    if (!existing) {
-      subscribeCurrentDevice().catch(() => {});
-    }
-  }, [
-    user?.id,
-    tenantId,
-    currentEndpoint,
-    permission,
-    devicesQuery.isLoading,
-    devicesQuery.data,
-    isSubscribing,
-    subscribeCurrentDevice,
-  ]);
+  // IMPORTANTE (Segurança Multi-Tenant):
+  // NUNCA auto-inscrever silenciosamente o navegador/celular apenas porque Notification.permission === 'granted'.
+  // Se o dono da plataforma ou um usuário acessar outra conta no mesmo aparelho, a inscrição Push
+  // só pode ocorrer mediante clique explícito do usuário em "Ativar notificações".
 
   const devices = devicesQuery.data ?? [];
   const currentDeviceRecord = devices.find((d) => d.endpoint === currentEndpoint) ?? null;
