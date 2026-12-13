@@ -190,7 +190,7 @@ async function fetchPublicStore(slug: string) {
     { data: stripeConfigData },
   ] = await Promise.all([
     supabase.from('tenant_settings').select('*').eq('tenant_id', tenant.id).maybeSingle(),
-    supabase.from('services').select('*').eq('tenant_id', tenant.id),
+    supabase.from('services').select('*').eq('tenant_id', tenant.id).is('deleted_at', null),
     supabase.from('professionals').select('*').eq('tenant_id', tenant.id),
     supabase.from('business_hours').select('*').eq('tenant_id', tenant.id),
     supabase.from('special_business_hours' as any).select('*').eq('tenant_id', tenant.id),
@@ -250,9 +250,9 @@ async function fetchPublicStore(slug: string) {
     }
   }
 
-  // Filtra serviços ativos garantindo compatibilidade caso a flag 'active' seja null no banco antigo
+  // Filtra serviços ativos e não excluídos garantindo compatibilidade caso a flag 'active' seja null no banco antigo
   const services = (srvData ?? [])
-    .filter((s: any) => s.active !== false)
+    .filter((s: any) => s.active !== false && !s.deleted_at)
     .sort((a: any, b: any) => {
       if (a.display_order !== b.display_order) return (a.display_order || 0) - (b.display_order || 0);
       return a.name?.localeCompare(b.name || '');

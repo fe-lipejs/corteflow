@@ -3,6 +3,7 @@ import { supabase } from '../integrations/supabase/client';
 import { useAuth } from './AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { Bell, X } from 'lucide-react';
 
 interface RealtimeContextType {
   isConnected: boolean;
@@ -60,17 +61,55 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
 
           const notif = payload.new as any;
-          
-          // Toast visual
-          toast.success(`${notif.title}\n${notif.description}`, {
-            duration: 6000,
-            style: {
-              background: '#222',
-              color: '#fff',
-              border: '1px solid #333',
-              fontSize: '13px'
-            },
-          });
+
+          // Popup de notificação in-app com botão "X" explícito para fechar na hora
+          toast.custom(
+            (t) => (
+              <div
+                className={`w-[calc(100vw-2rem)] max-w-sm rounded-2xl shadow-2xl border px-4 py-3.5 flex items-start gap-3 transition-all ${
+                  t.visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
+                }`}
+                style={{
+                  background: '#1E1E22',
+                  color: '#FFFFFF',
+                  borderColor: 'rgba(255, 255, 255, 0.14)',
+                }}
+              >
+                <div
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
+                  style={{ background: 'rgba(255, 255, 255, 0.1)' }}
+                >
+                  <Bell className="w-4 h-4 text-white" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  {notif.title && (
+                    <p className="text-[13px] font-bold leading-snug text-white break-words">
+                      {notif.title}
+                    </p>
+                  )}
+                  {notif.description && (
+                    <p className="text-xs leading-relaxed text-zinc-300 mt-0.5 break-words">
+                      {notif.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toast.dismiss(t.id);
+                  }}
+                  aria-label="Fechar notificação"
+                  title="Fechar"
+                  className="w-7 h-7 -mr-1 -mt-0.5 rounded-full flex items-center justify-center shrink-0 text-zinc-300 hover:text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ),
+            { duration: 6000 }
+          );
 
           // Tocar som se ativado
           try {

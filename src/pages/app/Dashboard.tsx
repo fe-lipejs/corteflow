@@ -656,6 +656,8 @@ export default function Dashboard() {
                 const schedDate = new Date(item.scheduled_at);
                 const schedMs = schedDate.getTime();
                 const isPastDay = schedMs < todayStartMs;
+                const isItemActiveAttendance = item.status === 'in_progress' || item.status === 'arrived';
+                const isItemOverdueDay = isPastDay && !isItemActiveAttendance && item.status !== 'completed';
 
                 let key: string;
                 let title: string;
@@ -665,8 +667,8 @@ export default function Dashboard() {
                 if (isPastDay) {
                   key = `past_${format(schedDate, 'yyyy-MM-dd')}`;
                   title = format(schedDate, "dd 'de' MMMM", { locale: ptBR });
-                  subtitle = 'Atrasado';
-                  isAlertGroup = true;
+                  subtitle = isItemOverdueDay ? 'Atrasado' : undefined;
+                  isAlertGroup = isItemOverdueDay;
                 } else if (isToday(schedDate)) {
                   key = `today_${format(schedDate, 'yyyy-MM-dd')}`;
                   title = 'Hoje';
@@ -682,6 +684,10 @@ export default function Dashboard() {
 
                 if (!groupMap.has(key)) {
                   groupMap.set(key, { key, title, subtitle, isAlertGroup, items: [] });
+                } else if (isItemOverdueDay) {
+                  const existingGroup = groupMap.get(key)!;
+                  existingGroup.isAlertGroup = true;
+                  existingGroup.subtitle = 'Atrasado';
                 }
                 groupMap.get(key)!.items.push(item);
               }
@@ -719,7 +725,12 @@ export default function Dashboard() {
                       const schedMs = schedDate.getTime();
                       const isPastDay = schedMs < todayStartMs;
                       const isPastTime = isToday(schedDate) && schedMs < nowMs;
-                      const isPastSchedule = isPastDay || isPastTime;
+                      const isInProgress = item.status === 'in_progress';
+                      const isArrived = item.status === 'arrived';
+                      const isActiveAttendance = isInProgress || isArrived;
+                      const isOverdueDay = isPastDay && !isActiveAttendance && item.status !== 'completed';
+                      const isOverdueTime = isPastTime && !isActiveAttendance && item.status !== 'completed';
+                      const isOverdueSchedule = isOverdueDay || isOverdueTime;
                       const isPending = confInfo.isPending;
 
                       return (
@@ -728,18 +739,26 @@ export default function Dashboard() {
                           onClick={() => setSelectedBooking(item)}
                           className="group flex flex-col gap-2 px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-2xl border transition-all cursor-pointer hover:bg-[var(--theme-bg-hover)] active:scale-[0.99] shadow-[0_2px_10px_rgba(0,0,0,0.02)]"
                           style={{
-                            backgroundColor: isPastDay
-                              ? 'rgba(239, 68, 68, 0.04)'
-                              : isPastTime
-                                ? 'rgba(239, 68, 68, 0.02)'
-                                : 'var(--theme-bg)',
-                            borderColor: isPastDay
-                              ? 'rgba(239, 68, 68, 0.45)'
-                              : isPastTime
-                                ? 'rgba(239, 68, 68, 0.25)'
-                                : isPending
-                                  ? `color-mix(in srgb, ${theme.accent} 32%, transparent)`
-                                  : theme.border,
+                            backgroundColor: isInProgress
+                              ? 'rgba(139, 92, 246, 0.05)'
+                              : isArrived
+                                ? 'rgba(59, 130, 246, 0.04)'
+                                : isOverdueDay
+                                  ? 'rgba(239, 68, 68, 0.04)'
+                                  : isOverdueTime
+                                    ? 'rgba(239, 68, 68, 0.02)'
+                                    : 'var(--theme-bg)',
+                            borderColor: isInProgress
+                              ? 'rgba(139, 92, 246, 0.40)'
+                              : isArrived
+                                ? 'rgba(59, 130, 246, 0.35)'
+                                : isOverdueDay
+                                  ? 'rgba(239, 68, 68, 0.45)'
+                                  : isOverdueTime
+                                    ? 'rgba(239, 68, 68, 0.25)'
+                                    : isPending
+                                      ? `color-mix(in srgb, ${theme.accent} 32%, transparent)`
+                                      : theme.border,
                           }}
                         >
                           {/* Faixa 1: Horário + Data + Ícones na esquerda | WhatsApp + Preço na direita */}
@@ -748,12 +767,24 @@ export default function Dashboard() {
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <span
                                   className="font-bold text-xs sm:text-sm tabular-nums leading-none tracking-tight"
-                                  style={{ color: isPastSchedule ? '#EF4444' : theme.textPrimary }}
+                                  style={{ color: isOverdueSchedule ? '#EF4444' : theme.textPrimary }}
                                 >
                                   {format(schedDate, 'HH:mm')}
                                 </span>
 
-                                {isPastSchedule ? (
+                                {isInProgress ? (
+                                  <span
+                                    className="w-2 h-2 rounded-full shrink-0 animate-pulse"
+                                    style={{ backgroundColor: '#8B5CF6' }}
+                                    title="Em atendimento"
+                                  />
+                                ) : isArrived ? (
+                                  <span
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: '#3B82F6' }}
+                                    title="Cliente chegou"
+                                  />
+                                ) : isOverdueSchedule ? (
                                   <span
                                     className="w-2 h-2 rounded-full shrink-0"
                                     style={{ backgroundColor: '#EF4444' }}
@@ -770,7 +801,7 @@ export default function Dashboard() {
 
                               <span
                                 className="text-[11px] font-semibold uppercase tracking-wider opacity-65 tabular-nums shrink-0"
-                                style={{ color: isPastSchedule ? '#EF4444' : theme.textSecondary }}
+                                style={{ color: isOverdueSchedule ? '#EF4444' : theme.textSecondary }}
                               >
                                 · {format(schedDate, 'dd MMM', { locale: ptBR })}
                               </span>
@@ -825,7 +856,35 @@ export default function Dashboard() {
                                 {proName && <span className="opacity-65"> · com {proName.split(' ')[0]}</span>}
                               </span>
 
-                              {isPastSchedule && (
+                              {isInProgress ? (
+                                <span
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
+                                  style={{
+                                    backgroundColor: 'rgba(139, 92, 246, 0.14)',
+                                    color: '#8B5CF6',
+                                  }}
+                                >
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse"
+                                    style={{ backgroundColor: '#8B5CF6' }}
+                                  />
+                                  Em atendimento
+                                </span>
+                              ) : isArrived ? (
+                                <span
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
+                                  style={{
+                                    backgroundColor: 'rgba(59, 130, 246, 0.14)',
+                                    color: '#3B82F6',
+                                  }}
+                                >
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: '#3B82F6' }}
+                                  />
+                                  Cliente chegou
+                                </span>
+                              ) : isOverdueSchedule ? (
                                 <span
                                   className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
                                   style={{
@@ -833,9 +892,9 @@ export default function Dashboard() {
                                     color: '#EF4444',
                                   }}
                                 >
-                                  {isPastDay ? 'Dia atrasado' : 'Horário atrasado'}
+                                  {isOverdueDay ? 'Dia atrasado' : 'Horário atrasado'}
                                 </span>
-                              )}
+                              ) : null}
 
                               {isPending && (
                                 <span

@@ -168,7 +168,13 @@ export default function KpiListModal({
               const isPast = schedDate.getTime() < now.getTime();
               const isPastDay = schedDate.getTime() < todayStart;
               const isPastTime = isPast && !isPastDay;
-              const isOverdue = isPast && b.status !== 'completed' && b.status !== 'canceled';
+              const isInProgress = b.status === 'in_progress';
+              const isArrived = b.status === 'arrived';
+              const isActiveAttendance = isInProgress || isArrived;
+              const isOverdue =
+                isPast && !isActiveAttendance && b.status !== 'completed' && b.status !== 'canceled';
+              const isOverdueDay = isPastDay && isOverdue;
+              const isOverdueTime = isPastTime && isOverdue;
 
               return (
                 <div
@@ -179,18 +185,26 @@ export default function KpiListModal({
                   }}
                   className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all cursor-pointer hover:bg-[var(--theme-bg-hover)] active:scale-[0.99] shadow-[0_2px_10px_rgba(0,0,0,0.02)]"
                   style={{
-                    backgroundColor: isPastDay
-                      ? 'rgba(239, 68, 68, 0.04)'
-                      : isPastTime
-                        ? 'rgba(239, 68, 68, 0.02)'
-                        : 'var(--theme-bg)',
-                    borderColor: isPastDay
-                      ? 'rgba(239, 68, 68, 0.45)'
-                      : isPastTime
-                        ? 'rgba(239, 68, 68, 0.25)'
-                        : confInfo.isPending
-                          ? `color-mix(in srgb, ${theme.accent} 25%, transparent)`
-                          : 'var(--theme-border)',
+                    backgroundColor: isInProgress
+                      ? 'rgba(139, 92, 246, 0.05)'
+                      : isArrived
+                        ? 'rgba(59, 130, 246, 0.04)'
+                        : isOverdueDay
+                          ? 'rgba(239, 68, 68, 0.04)'
+                          : isOverdueTime
+                            ? 'rgba(239, 68, 68, 0.02)'
+                            : 'var(--theme-bg)',
+                    borderColor: isInProgress
+                      ? 'rgba(139, 92, 246, 0.40)'
+                      : isArrived
+                        ? 'rgba(59, 130, 246, 0.35)'
+                        : isOverdueDay
+                          ? 'rgba(239, 68, 68, 0.45)'
+                          : isOverdueTime
+                            ? 'rgba(239, 68, 68, 0.25)'
+                            : confInfo.isPending
+                              ? `color-mix(in srgb, ${theme.accent} 25%, transparent)`
+                              : 'var(--theme-border)',
                   }}
                 >
                   {/* Esquerda: Horário com Pontinho Redondo + Data */}
@@ -203,8 +217,20 @@ export default function KpiListModal({
                         {format(schedDate, 'HH:mm')}
                       </span>
 
-                      {/* Pontinho Redondo: Vermelho para atrasados, Accent apenas para pendentes */}
-                      {isOverdue ? (
+                      {/* Pontinho Redondo: Roxo p/ em atendimento, Azul p/ chegou, Vermelho p/ atrasados, Accent p/ pendentes */}
+                      {isInProgress ? (
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0 shadow-sm animate-pulse"
+                          style={{ backgroundColor: '#8B5CF6' }}
+                          title="Em atendimento"
+                        />
+                      ) : isArrived ? (
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0 shadow-sm"
+                          style={{ backgroundColor: '#3B82F6' }}
+                          title="Cliente chegou"
+                        />
+                      ) : isOverdue ? (
                         <span
                           className="w-2 h-2 rounded-full shrink-0 shadow-sm"
                           style={{ backgroundColor: '#EF4444' }}
@@ -250,14 +276,22 @@ export default function KpiListModal({
                       {b.professional?.name && (
                         <span> · com {b.professional.name.split(' ')[0]}</span>
                       )}
-                      {isPast && confInfo.isPending ? (
+                      {isInProgress ? (
+                        <span className="font-bold ml-1.5" style={{ color: '#8B5CF6' }}>
+                          · Em atendimento
+                        </span>
+                      ) : isArrived ? (
+                        <span className="font-bold ml-1.5" style={{ color: '#3B82F6' }}>
+                          · Cliente chegou
+                        </span>
+                      ) : isOverdue && confInfo.isPending ? (
                         <>
                           <span className="font-bold ml-1.5 text-[#EF4444]">· Atrasado</span>
                           <span className="font-semibold ml-1" style={{ color: theme.accent }}>· Aguarda confirmação</span>
                         </>
-                      ) : isPast ? (
+                      ) : isOverdue ? (
                         <span className="font-bold ml-1.5 text-[#EF4444]">
-                          · {isPastDay ? 'Dia atrasado' : 'Horário atrasado'}
+                          · {isOverdueDay ? 'Dia atrasado' : 'Horário atrasado'}
                         </span>
                       ) : confInfo.isPending ? (
                         <span className="font-semibold ml-1.5" style={{ color: theme.accent }}>

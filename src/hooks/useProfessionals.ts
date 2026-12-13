@@ -4,7 +4,7 @@ import type { Professional, ProfessionalWorkingHour, Service } from '../types/da
 
 // ─── Query Keys ───────────────────────────────────────────────────────────────
 export const PROFESSIONALS_KEY = (tenantId: string) => ['professionals', tenantId];
-export const SERVICES_KEY = (tenantId: string) => ['services', tenantId];
+export const SERVICES_KEY = (tenantId: string) => ['services', tenantId, 'active'];
 
 // ─── Default weekly schedule (all days off) ───────────────────────────────────
 const DEFAULT_HOURS = (professionalId: string, tenantId: string): Omit<ProfessionalWorkingHour, 'id' | 'created_at'>[] =>
@@ -65,13 +65,14 @@ async function fetchProfessionals(tenantId: string): Promise<Professional[]> {
   return (data ?? []) as unknown as Professional[];
 }
 
-// ─── Fetch all services for tenant ───────────────────────────────────────────
+// ─── Fetch all active non-deleted services for tenant ────────────────────────
 async function fetchServices(tenantId: string): Promise<Service[]> {
   const { data, error } = await supabase
     .from('services')
     .select('*')
     .eq('tenant_id', tenantId)
     .eq('active', true)
+    .is('deleted_at', null)
     .order('name', { ascending: true });
 
   if (error) throw error;

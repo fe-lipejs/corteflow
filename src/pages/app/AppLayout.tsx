@@ -15,7 +15,7 @@ import { ConnectionStatus } from '../../components/notifications/ConnectionStatu
 import { usePermissionEngine } from '../../hooks/usePermissionEngine';
 import { RefreshCw } from 'lucide-react';
 import { TenantSelectorModal } from '../../components/TenantSelectorModal';
-import { Toaster } from 'react-hot-toast';
+import { DismissibleToaster } from '../../components/notifications/DismissibleToaster';
 
 export default function AppLayout() {
   const { signOut, tenant, profile, loading, role, professionalPermissions, professionalProfile, memberships, pendingTenantSelection } = useAuth();
@@ -340,13 +340,7 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen flex overflow-x-hidden max-w-full" style={{ background: theme.bg }}>
-      <Toaster
-        position="top-center"
-        containerStyle={{
-          top: 'calc(var(--app-safe-top, 0px) + 14px)',
-          zIndex: 99999,
-        }}
-      />
+      <DismissibleToaster />
 
       {/* Mobile Top Bar (respeita Safe Area da barra de status/bateria/relógio do iPhone e Android) */}
       <div 

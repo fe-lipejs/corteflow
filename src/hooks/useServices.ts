@@ -18,14 +18,15 @@ export interface Service {
   color: string | null;
   photo_url: string | null;
   active: boolean;
+  deleted_at?: string | null;
   display_order: number;
   created_at: string;
   updated_at: string;
-  service_mode: "instore" | "home" | "both";
+  service_mode: 'instore' | 'home' | 'both';
   home_price_extra: number;
 }
 
-export type ServiceInput = Omit<Service, 'id' | 'tenant_id' | 'created_at' | 'updated_at'> & {
+export type ServiceInput = Omit<Service, 'id' | 'tenant_id' | 'created_at' | 'updated_at' | 'deleted_at'> & {
   photoFile?: File;
 };
 
@@ -34,7 +35,9 @@ const BUCKET = 'public_assets';
 async function uploadServicePhoto(file: File, tenantId: string, serviceId: string): Promise<string> {
   const ext = file.name.includes('.') ? file.name.split('.').pop() : 'jpg';
   const path = `${tenantId}/service_${serviceId}.${ext}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' });
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' });
   if (error) throw error;
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
   return `${data.publicUrl}?t=${Date.now()}`;
@@ -44,7 +47,9 @@ async function deleteServicePhoto(photoUrl: string) {
   try {
     const match = photoUrl.match(/public_assets\/(.+?)(\?|$)/);
     if (match?.[1]) await supabase.storage.from(BUCKET).remove([match[1]]);
-  } catch { /* non-critical */ }
+  } catch {
+    /* non-critical */
+  }
 }
 
 export const SERVICES_QUERY_KEY = (tenantId: string) => ['services', tenantId];
@@ -54,6 +59,7 @@ async function fetchServices(tenantId: string): Promise<Service[]> {
     .from('services')
     .select('*')
     .eq('tenant_id', tenantId)
+    .is('deleted_at', null)
     .order('display_order', { ascending: true })
     .order('name', { ascending: true });
   if (error) throw error;
@@ -76,12 +82,13 @@ export function useCreateService(tenantId: string) {
       const { photoFile, ...fields } = input;
       const { data: svc, error } = await supabase
         .from('services')
-        .insert({ ...fields, tenant_id: tenantId } as any)
-        .select('*').single();
+        .insert({ ...fields, tenant_id: tenantId, deleted_at: null } as any)
+        .select('*')
+        .single();
       if (error) throw error;
       if (photoFile) {
         const url = await uploadServicePhoto(photoFile, tenantId, svc.id);
-        await supabase.from('services').update({ photo_url: url } as any).eq('id', svc.id);
+        await supabase.from('services').update({ photo_url: url } as any).eq('id', svc.id).eq('tenant_id', tenantId);
       }
       return svc;
     },
@@ -101,7 +108,11 @@ export function useUpdateService(tenantId: string) {
       let photoUrl: string | undefined;
       if (photoFile) photoUrl = await uploadServicePhoto(photoFile, tenantId, id);
       const payload = photoUrl ? { ...fields, photo_url: photoUrl } : fields;
-      const { error } = await supabase.from('services').update(payload as any).eq('id', id);
+      const { error } = await supabase
+        .from('services')
+        .update(payload as any)
+        .eq('id', id)
+        .eq('tenant_id', tenantId);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -118,8 +129,12 @@ export function useDeleteService(tenantId: string) {
   return useMutation({
     mutationFn: async ({ id, photoUrl }: { id: string; photoUrl: string | null }) => {
       if (photoUrl) await deleteServicePhoto(photoUrl);
-      // Soft delete the row instead of hard delete
-      const { error } = await supabase.from('services').update({ active: false } as any).eq('id', id);
+      // Marca deleted_at para excluir permanentemente do catálogo preservando o histórico de agendamentos
+      const { error } = await supabase
+        .from('services')
+        .update({ active: false, deleted_at: new Date().toISOString() } as any)
+        .eq('id', id)
+        .eq('tenant_id', tenantId);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -130,4 +145,3 @@ export function useDeleteService(tenantId: string) {
     },
   });
 }
-

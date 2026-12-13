@@ -16,6 +16,7 @@ import { UpgradeModal } from '../../components/UpgradeModal';
 import { CategoriesManagerModal } from './servicos/CategoriesManagerModal';
 import { useCategories } from '../../hooks/useCategories';
 import { CardSkeleton, Skeleton } from '../../components/ui/Skeleton';
+import toast from 'react-hot-toast';
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 });
 
 export default function Servicos() {
@@ -61,43 +62,55 @@ export default function Servicos() {
   const activeServices = useMemo(() => services.filter(s => s.active !== false), [services]);
   const activeProducts = useMemo(() => products.filter(p => p.active !== false), [products]);
 
-  // Filtered services
+  // Filtered services — inclui serviços ativos E desativados (excluídos têm deleted_at preenchido no banco)
   const filteredServices = useMemo(() => {
-    let list = [...activeServices];
+    let list = [...services];
     if (search) {
       const q = search.toLowerCase();
       list = list.filter(s => s.name.toLowerCase().includes(q) || s.category?.toLowerCase().includes(q) || s.tags?.some(t => t.toLowerCase().includes(q)));
     }
     if (categoryFilter !== 'Todos') list = list.filter(s => s.category === categoryFilter);
     return list;
-  }, [activeServices, search, categoryFilter]);
+  }, [services, search, categoryFilter]);
 
-  // Filtered products
+  // Filtered products — inclui produtos ativos E desativados
   const filteredProducts = useMemo(() => {
-    let list = [...activeProducts];
+    let list = [...products];
     if (search) {
       const q = search.toLowerCase();
       list = list.filter(p => p.name.toLowerCase().includes(q) || p.category?.toLowerCase().includes(q) || p.brand?.toLowerCase().includes(q));
     }
     if (categoryFilter !== 'Todos') list = list.filter(p => p.category === categoryFilter);
     return list;
-  }, [activeProducts, search, categoryFilter]);
+  }, [products, search, categoryFilter]);
 
   // Stats
   const serviceStats = useMemo(() => ({
-    total: activeServices.length,
+    total: services.length,
     active: activeServices.length,
-    categories: new Set(activeServices.map(s => s.category)).size,
-    avgDuration: activeServices.length ? Math.round(activeServices.reduce((a, s) => a + s.duration_minutes, 0) / activeServices.length) : 0,
-  }), [activeServices]);
+    categories: new Set(services.map(s => s.category).filter(Boolean)).size,
+    avgDuration: services.length ? Math.round(services.reduce((a, s) => a + s.duration_minutes, 0) / services.length) : 0,
+  }), [services, activeServices]);
 
   const handleSaveService = async (input: ServiceInput) => {
     try {
       setMutationError(null);
       if (editingService) {
+        const wasActive = editingService.active !== false;
+        const willBeActive = input.active !== false;
         await updateService.mutateAsync({ id: editingService.id, ...input });
+        if (wasActive !== willBeActive) {
+          toast.success(
+            willBeActive
+              ? 'Serviço reativado e visível para agendamento.'
+              : 'Serviço desativado. Ele continua salvo aqui no seu catálogo.'
+          );
+        } else {
+          toast.success('Serviço atualizado.');
+        }
       } else {
         await createService.mutateAsync(input);
+        toast.success('Serviço criado.');
       }
       setServiceModalOpen(false);
       setEditingService(null);
@@ -255,7 +268,7 @@ export default function Servicos() {
                   color: activeTab === tab ? theme.btnPrimaryText : (isLight ? '#334155' : theme.textSecondary),
                 }}
               >
-                {tab === 'servicos' ? activeServices.length : activeProducts.length}
+                {tab === 'servicos' ? services.length : products.length}
               </span>
             </button>
           ))}
@@ -360,6 +373,27 @@ export default function Servicos() {
                       } catch (e: any) {
                         setMutationError(e?.message ?? 'Erro ao renomear serviço.');
                         throw e;
+                      }
+                    }}
+                    onToggleActive={async (s, nextActive) => {
+                      if (!engine.hasPermission('catalogo.editar')) {
+                        setShowUpgradeModal('catalogo.editar');
+                        return;
+                      }
+                      if (nextActive && !engine.checkLimit('servicos', activeServices.length)) {
+                        setShowUpgradeModal('limit.servicos');
+                        return;
+                      }
+                      try {
+                        setMutationError(null);
+                        await updateService.mutateAsync({ id: s.id, active: nextActive });
+                        toast.success(
+                          nextActive
+                            ? 'Serviço ativado e visível para agendamento.'
+                            : 'Serviço desativado (oculto para novos agendamentos).'
+                        );
+                      } catch (e: any) {
+                        setMutationError(e?.message ?? 'Erro ao alterar status do serviço.');
                       }
                     }}
                     onDelete={s => {
@@ -561,7 +595,21 @@ export default function Servicos() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm tracking-tight" style={{ color: isLight ? '#0F172A' : theme.textPrimary }}>{p.name}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-bold text-sm tracking-tight truncate" style={{ color: isLight ? '#0F172A' : theme.textPrimary }}>{p.name}</p>
+                        {p.active === false && (
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border"
+                            style={{
+                              background: isLight ? '#FEE2E2' : 'rgba(136, 19, 55, 0.8)',
+                              color: isLight ? '#991B1B' : '#FCA5A5',
+                              borderColor: isLight ? '#FCA5A5' : 'rgba(251, 113, 133, 0.4)',
+                            }}
+                          >
+                            Desativado
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs font-medium" style={{ color: isLight ? '#475569' : theme.textSecondary }}>{p.category} {p.brand && `· ${p.brand}`}</p>
                       <p className="text-xs mt-0.5 font-medium" style={{ color: isLight ? '#475569' : theme.textSecondary }}>
                         Estoque: <span className={p.stock <= p.min_stock && p.min_stock > 0 ? 'font-bold' : 'font-semibold'} style={{ color: p.stock <= p.min_stock && p.min_stock > 0 ? (isLight ? '#D97706' : theme.warning) : (isLight ? '#0F172A' : theme.textPrimary) }}>{p.stock} un</span>

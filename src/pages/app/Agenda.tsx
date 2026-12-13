@@ -3,7 +3,7 @@ import { format, addWeeks, subWeeks, addDays, startOfDay, isToday, isTomorrow, i
 import { ptBR } from 'date-fns/locale/pt-BR';
 import {
   ChevronLeft, ChevronRight, Plus, Calendar, RefreshCw,
-  Users, CheckCircle, Clock, DollarSign, Loader2, Bell, Lock, AlertTriangle, RotateCcw, ListChecks
+  Users, CheckCircle, Clock, DollarSign, Loader2, Bell, Lock, AlertTriangle, RotateCcw, ListChecks, X
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { usePermissionEngine } from '../../hooks/usePermissionEngine';
@@ -413,6 +413,16 @@ export default function Agenda() {
               }}
             >
               <RotateCcw className="w-3 h-3" /> Desfazer
+            </button>
+            <button
+              type="button"
+              onClick={() => toast.dismiss(t.id)}
+              aria-label="Fechar aviso"
+              title="Fechar"
+              className="w-6 h-6 -mr-1 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+              style={{ color: theme.textSecondary }}
+            >
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         ),

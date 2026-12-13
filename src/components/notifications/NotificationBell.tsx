@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bell, Clock, Smartphone, CheckCircle2, Settings2, Loader2, AlertCircle } from 'lucide-react';
+import { Bell, Clock, Smartphone, CheckCircle2, Settings2, Loader2, AlertCircle, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../integrations/supabase/client';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -193,14 +193,30 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
                 </span>
               )}
             </div>
-            <button
-              onClick={handleOpenSettings}
-              title="Configurações de notificações"
-              className="p-1.5 rounded-lg transition-colors hover:opacity-80 cursor-pointer"
-              style={{ color: theme.textMuted }}
-            >
-              <Settings2 className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleOpenSettings}
+                title="Configurações de notificações"
+                className="p-1.5 rounded-lg transition-colors hover:opacity-80 cursor-pointer"
+                style={{ color: theme.textMuted }}
+              >
+                <Settings2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  setActionFeedback(null);
+                }}
+                aria-label="Fechar notificações"
+                title="Fechar"
+                className="p-1.5 rounded-lg transition-colors hover:opacity-80 cursor-pointer"
+                style={{ color: theme.textMuted }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Barra sucinta de ativação rápida de notificações no celular / app instalado */}

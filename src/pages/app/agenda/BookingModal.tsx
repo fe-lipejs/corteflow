@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -104,6 +104,13 @@ export default function BookingModal({
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
   const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [missingField, setMissingField] = useState<
+    'customer_search' | 'customer_name' | 'customer_phone' | 'customer_both' | null
+  >(null);
+
+  const customerSearchInputRef = useRef<HTMLInputElement>(null);
+  const newCustomerNameInputRef = useRef<HTMLInputElement>(null);
+  const newCustomerPhoneInputRef = useRef<HTMLInputElement>(null);
 
   const activeCatalogServices = useMemo(
     () => services.filter((s) => s && s.active !== false),
@@ -434,26 +441,50 @@ export default function BookingModal({
     setError(null);
   };
 
-  const handleCreateCustomer = async () => {
-    if (!newCustomerName.trim() || !newCustomerPhone.trim()) {
-      setError('Preencha nome e telefone do cliente.');
-      return;
+  const validateAndCreateNewCustomer = async (): Promise<any | null> => {
+    const trimmedName = newCustomerName.trim();
+    const trimmedPhone = newCustomerPhone.trim();
+
+    if (!trimmedName && !trimmedPhone) {
+      setMissingField('customer_both');
+      setError('Falta preencher o nome e o contato (WhatsApp com DDD) da cliente.');
+      newCustomerNameInputRef.current?.focus();
+      return null;
     }
 
-    const phoneValidation = validateBrPhone(newCustomerPhone);
+    if (!trimmedName) {
+      setMissingField('customer_name');
+      setError('Falta preencher o nome da cliente.');
+      newCustomerNameInputRef.current?.focus();
+      return null;
+    }
+
+    if (!trimmedPhone) {
+      setMissingField('customer_phone');
+      setError('Falta preencher o contato (WhatsApp com DDD) da cliente.');
+      newCustomerPhoneInputRef.current?.focus();
+      return null;
+    }
+
+    const phoneValidation = validateBrPhone(trimmedPhone);
     if (!phoneValidation.valid) {
-      setError(phoneValidation.error || 'Informe um telefone válido com DDD. Ex: (27) 99999-9999');
-      return;
+      setMissingField('customer_phone');
+      setError(
+        `Contato da cliente inválido: ${phoneValidation.error || 'informe o WhatsApp com DDD. Ex: (27) 99999-9999'}`
+      );
+      newCustomerPhoneInputRef.current?.focus();
+      return null;
     }
 
     setCreatingCustomer(true);
+    setMissingField(null);
     setError(null);
     try {
       const { data, error: insertError } = await supabase
         .from('customers')
         .insert({
           tenant_id: tenantId,
-          name: newCustomerName.trim(),
+          name: trimmedName,
           phone: phoneValidation.digits,
         } as any)
         .select('*')
@@ -465,18 +496,52 @@ export default function BookingModal({
       setIsCreatingCustomer(false);
       setNewCustomerName('');
       setNewCustomerPhone('');
+      return data;
     } catch (err: any) {
       setError(err.message || 'Erro ao criar cliente');
+      return null;
     } finally {
       setCreatingCustomer(false);
     }
   };
 
+  const handleCreateCustomer = async () => {
+    await validateAndCreateNewCustomer();
+  };
+
   const handleSubmit = async () => {
-    if (!selectedCustomer || !selectedService || !selectedTime) {
-      setError('Preencha todos os campos obrigatórios.');
+    if (!selectedService) {
+      setStep(1);
+      setError('Falta selecionar o serviço do agendamento.');
       return;
     }
+
+    if (!selectedTime) {
+      setStep(3);
+      setError('Falta selecionar o horário do agendamento.');
+      return;
+    }
+
+    let customerToUse = selectedCustomer;
+    if (!customerToUse) {
+      if (isCreatingCustomer) {
+        const createdCustomer = await validateAndCreateNewCustomer();
+        if (!createdCustomer) return;
+        customerToUse = createdCustomer;
+      } else {
+        setMissingField('customer_search');
+        if (customerSearch.trim().length > 0) {
+          setError(
+            'Falta selecionar a cliente: toque no nome dela na lista abaixo ou clique em "+ Novo cliente" para cadastrar o contato.'
+          );
+        } else {
+          setError('Falta informar a cliente: busque pelo nome/telefone ou clique em "+ Novo cliente".');
+        }
+        customerSearchInputRef.current?.focus();
+        return;
+      }
+    }
+
     if (!isDateWithinBookingHorizon(selectedDate, maxAdvanceDays)) {
       setError('A data selecionada está fora da antecedência máxima configurada.');
       return;
@@ -489,6 +554,7 @@ export default function BookingModal({
       return;
     }
 
+    setMissingField(null);
     setError(null);
     try {
       const [h, m] = selectedTime.split(':').map(Number);
@@ -514,7 +580,7 @@ export default function BookingModal({
       const safeProColor = sanitizeHexColor(resolvedPro?.agenda_color, theme.accent);
 
       await onCreate({
-        customer_id: selectedCustomer.id,
+        customer_id: customerToUse.id,
         professional_id: resolvedPro?.id ?? null,
         service_id: selectedService.id,
         scheduled_at: scheduledAt.toISOString(),
@@ -915,7 +981,11 @@ export default function BookingModal({
                   {!selectedCustomer && (
                     <button
                       type="button"
-                      onClick={() => setIsCreatingCustomer(!isCreatingCustomer)}
+                      onClick={() => {
+                        setIsCreatingCustomer(!isCreatingCustomer);
+                        setMissingField(null);
+                        setError(null);
+                      }}
                       className="text-xs font-bold cursor-pointer"
                       style={{ color: 'var(--theme-accent)' }}
                     >
@@ -945,7 +1015,11 @@ export default function BookingModal({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setSelectedCustomer(null)}
+                      onClick={() => {
+                        setSelectedCustomer(null);
+                        setMissingField(null);
+                        setError(null);
+                      }}
                       className="text-xs font-bold shrink-0 cursor-pointer"
                       style={{ color: 'var(--theme-text-secondary)' }}
                     >
@@ -957,32 +1031,92 @@ export default function BookingModal({
                     className="space-y-3 p-4 rounded-2xl border"
                     style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-bg-hover)' }}
                   >
-                    <input
-                      value={newCustomerName}
-                      onChange={(e) => setNewCustomerName(e.target.value)}
-                      className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
-                      style={{
-                        background: 'var(--theme-input-bg)',
-                        color: 'var(--theme-input-text)',
-                        border: '1px solid var(--theme-input-border)',
-                      }}
-                      placeholder="Nome completo..."
-                    />
                     <div>
+                      <label
+                        className="block text-[11px] font-bold uppercase tracking-wider mb-1.5"
+                        style={{
+                          color:
+                            missingField === 'customer_name' || missingField === 'customer_both'
+                              ? '#EF4444'
+                              : 'var(--theme-text-secondary)',
+                        }}
+                      >
+                        Nome da cliente *
+                      </label>
                       <input
-                        value={newCustomerPhone}
-                        onChange={(e) => setNewCustomerPhone(formatBrPhoneMask(e.target.value))}
-                        className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
+                        ref={newCustomerNameInputRef}
+                        value={newCustomerName}
+                        onChange={(e) => {
+                          setNewCustomerName(e.target.value);
+                          if (missingField === 'customer_name') {
+                            setMissingField(null);
+                            setError(null);
+                          } else if (missingField === 'customer_both') {
+                            setMissingField('customer_phone');
+                          }
+                        }}
+                        className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none transition-colors"
                         style={{
                           background: 'var(--theme-input-bg)',
                           color: 'var(--theme-input-text)',
-                          border: '1px solid var(--theme-input-border)',
+                          border:
+                            missingField === 'customer_name' || missingField === 'customer_both'
+                              ? '1.5px solid #EF4444'
+                              : '1px solid var(--theme-input-border)',
+                        }}
+                        placeholder="Nome completo..."
+                      />
+                      {(missingField === 'customer_name' || missingField === 'customer_both') && (
+                        <p className="text-[11px] mt-1 font-semibold text-red-500">
+                          Falta informar o nome da cliente
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label
+                        className="block text-[11px] font-bold uppercase tracking-wider mb-1.5"
+                        style={{
+                          color:
+                            missingField === 'customer_phone' || missingField === 'customer_both'
+                              ? '#EF4444'
+                              : 'var(--theme-text-secondary)',
+                        }}
+                      >
+                        Contato / WhatsApp com DDD *
+                      </label>
+                      <input
+                        ref={newCustomerPhoneInputRef}
+                        type="tel"
+                        value={newCustomerPhone}
+                        onChange={(e) => {
+                          setNewCustomerPhone(formatBrPhoneMask(e.target.value));
+                          if (missingField === 'customer_phone') {
+                            setMissingField(null);
+                            setError(null);
+                          } else if (missingField === 'customer_both') {
+                            setMissingField('customer_name');
+                          }
+                        }}
+                        className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none transition-colors"
+                        style={{
+                          background: 'var(--theme-input-bg)',
+                          color: 'var(--theme-input-text)',
+                          border:
+                            missingField === 'customer_phone' || missingField === 'customer_both'
+                              ? '1.5px solid #EF4444'
+                              : '1px solid var(--theme-input-border)',
                         }}
                         placeholder="(27) 99999-9999"
                       />
-                      <p className="text-[11px] mt-1 opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
-                        Ex: (27) 99999-9999 — informe com DDD
-                      </p>
+                      {missingField === 'customer_phone' || missingField === 'customer_both' ? (
+                        <p className="text-[11px] mt-1 font-semibold text-red-500">
+                          Falta informar o contato (WhatsApp com DDD) da cliente
+                        </p>
+                      ) : (
+                        <p className="text-[11px] mt-1 opacity-70" style={{ color: 'var(--theme-text-secondary)' }}>
+                          Ex: (27) 99999-9999 — informe com DDD
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -998,16 +1132,30 @@ export default function BookingModal({
                   <div className="relative">
                     <Search className="absolute left-3.5 top-3.5 w-4 h-4" style={{ color: 'var(--theme-text-secondary)' }} />
                     <input
+                      ref={customerSearchInputRef}
                       value={customerSearch}
-                      onChange={(e) => setCustomerSearch(e.target.value)}
-                      className="w-full rounded-xl pl-11 pr-4 py-3 text-sm focus:outline-none border"
+                      onChange={(e) => {
+                        setCustomerSearch(e.target.value);
+                        if (missingField === 'customer_search') {
+                          setMissingField(null);
+                          setError(null);
+                        }
+                      }}
+                      className="w-full rounded-xl pl-11 pr-4 py-3 text-sm focus:outline-none border transition-colors"
                       style={{
                         background: 'var(--theme-input-bg)',
-                        borderColor: 'var(--theme-input-border)',
+                        borderColor:
+                          missingField === 'customer_search' ? '#EF4444' : 'var(--theme-input-border)',
+                        borderWidth: missingField === 'customer_search' ? '1.5px' : '1px',
                         color: 'var(--theme-input-text)',
                       }}
                       placeholder="Buscar por nome ou telefone..."
                     />
+                    {missingField === 'customer_search' && (
+                      <p className="text-[11px] mt-1 font-semibold text-red-500">
+                        Selecione uma cliente na lista ou toque em &quot;+ Novo cliente&quot; acima
+                      </p>
+                    )}
                     {customerResults.length > 0 && (
                       <div
                         className="absolute top-full left-0 right-0 mt-2 border rounded-2xl shadow-lg overflow-hidden z-10"
@@ -1021,6 +1169,8 @@ export default function BookingModal({
                               setSelectedCustomer(c);
                               setCustomerSearch('');
                               setCustomerResults([]);
+                              setMissingField(null);
+                              setError(null);
                             }}
                             className="w-full flex items-center gap-3 px-4 py-3 hover:bg-black/5 transition-colors text-left cursor-pointer"
                           >
@@ -1293,7 +1443,19 @@ export default function BookingModal({
 
         {/* Footer */}
         <div className="flex flex-col gap-3 p-6 pt-4 shrink-0 border-t" style={{ borderColor: 'var(--theme-border)' }}>
-          {error && <p className="text-red-500 text-xs text-center font-medium">{error}</p>}
+          {error && (
+            <div
+              className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold text-center"
+              style={{
+                backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                borderColor: 'rgba(239, 68, 68, 0.3)',
+                color: '#EF4444',
+              }}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
           <div className="flex gap-3 w-full">
             <button
               type="button"

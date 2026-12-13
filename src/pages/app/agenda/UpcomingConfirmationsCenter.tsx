@@ -87,8 +87,10 @@ export default function UpcomingConfirmationsCenter({
     for (const item of enrichedItems) {
       const isPastDay = item.scheduledDate.getTime() < todayStartMs;
       const isPastTime = isToday(item.scheduledDate) && item.scheduledDate.getTime() < now.getTime();
+      const isActiveAttendance =
+        item.booking.status === 'in_progress' || item.booking.status === 'arrived';
 
-      if (isPastDay || isPastTime) {
+      if ((isPastDay || isPastTime) && !isActiveAttendance) {
         overdueCount += 1;
       }
 
@@ -114,11 +116,15 @@ export default function UpcomingConfirmationsCenter({
     let list = enrichedItems;
 
     if (activeFilter === 'overdue') {
-      list = list.filter(
-        (item) =>
+      list = list.filter((item) => {
+        const isActiveAttendance =
+          item.booking.status === 'in_progress' || item.booking.status === 'arrived';
+        if (isActiveAttendance) return false;
+        return (
           item.scheduledDate.getTime() < todayStartMs ||
           (isToday(item.scheduledDate) && item.scheduledDate.getTime() < now.getTime())
-      );
+        );
+      });
     } else if (activeFilter === 'pending') {
       list = list.filter((item) => item.info.isPending);
     } else if (activeFilter === 'confirmed') {
@@ -147,6 +153,9 @@ export default function UpcomingConfirmationsCenter({
     for (const item of pagedItems) {
       const schedMs = item.scheduledDate.getTime();
       const isPastDay = schedMs < todayStartMs;
+      const isActiveAttendance =
+        item.booking.status === 'in_progress' || item.booking.status === 'arrived';
+      const isOverdueDay = isPastDay && !isActiveAttendance;
 
       let key: string;
       let title: string;
@@ -156,8 +165,8 @@ export default function UpcomingConfirmationsCenter({
       if (isPastDay) {
         key = `past_${format(item.scheduledDate, 'yyyy-MM-dd')}`;
         title = format(item.scheduledDate, "EEEE, dd 'de' MMMM", { locale: ptBR });
-        subtitle = 'Em atraso';
-        isAlertGroup = true;
+        subtitle = isOverdueDay ? 'Em atraso' : undefined;
+        isAlertGroup = isOverdueDay;
       } else if (isToday(item.scheduledDate)) {
         key = `today_${format(item.scheduledDate, 'yyyy-MM-dd')}`;
         title = 'Hoje';
@@ -179,6 +188,10 @@ export default function UpcomingConfirmationsCenter({
           isAlertGroup,
           items: [],
         });
+      } else if (isOverdueDay) {
+        const existingGroup = groupMap.get(key)!;
+        existingGroup.isAlertGroup = true;
+        existingGroup.subtitle = 'Em atraso';
       }
 
       groupMap.get(key)!.items.push(item);
@@ -379,7 +392,10 @@ export default function UpcomingConfirmationsCenter({
                   const schedMs = scheduledDate.getTime();
                   const isPastDay = schedMs < todayStartMs;
                   const isPastTime = isToday(scheduledDate) && schedMs < now.getTime();
-                  const isPastSchedule = isPastDay || isPastTime;
+                  const isInProgress = booking.status === 'in_progress';
+                  const isArrived = booking.status === 'arrived';
+                  const isActiveAttendance = isInProgress || isArrived;
+                  const isOverdueSchedule = (isPastDay || isPastTime) && !isActiveAttendance;
                   const isPending = info.isPending;
 
                   const durationMins =
@@ -390,17 +406,20 @@ export default function UpcomingConfirmationsCenter({
                   const isConfirmingThis = confirmingId === booking.id;
 
                   // Regra estrita de cores do badge e do dot:
+                  // - Em atendimento / Cliente chegou prevalecem sobre atrasado
                   // - Vermelho (#EF4444) quando atrasado
                   // - Accent (theme.accent) quando pendente de confirmação
-                  const badgeStyle = isPastSchedule
-                    ? { bg: 'rgba(239, 68, 68, 0.14)', color: '#EF4444', label: 'Atrasado' }
-                    : isPending
-                      ? {
-                          bg: `color-mix(in srgb, ${theme.accent} 16%, transparent)`,
-                          color: theme.accent,
-                          label: 'Aguarda confirmação',
-                        }
-                      : { bg: statusCfg.bg, color: statusCfg.color, label: statusCfg.label };
+                  const badgeStyle = isInProgress || isArrived
+                    ? { bg: statusCfg.bg, color: statusCfg.color, label: statusCfg.label }
+                    : isOverdueSchedule
+                      ? { bg: 'rgba(239, 68, 68, 0.14)', color: '#EF4444', label: 'Atrasado' }
+                      : isPending
+                        ? {
+                            bg: `color-mix(in srgb, ${theme.accent} 16%, transparent)`,
+                            color: theme.accent,
+                            label: 'Aguarda confirmação',
+                          }
+                        : { bg: statusCfg.bg, color: statusCfg.color, label: statusCfg.label };
 
                   return (
                     <div
@@ -408,18 +427,26 @@ export default function UpcomingConfirmationsCenter({
                       onClick={() => onBookingClick(booking)}
                       className="rounded-3xl p-4 sm:p-5 active:scale-[0.99] transition-all cursor-pointer border flex flex-col justify-between"
                       style={{
-                        backgroundColor: isPastSchedule
-                          ? 'rgba(239, 68, 68, 0.03)'
-                          : theme.cardBg,
-                        borderColor: isPastSchedule
-                          ? 'rgba(239, 68, 68, 0.35)'
-                          : isPending
-                            ? `color-mix(in srgb, ${theme.accent} 30%, ${theme.border})`
-                            : theme.border,
+                        backgroundColor: isInProgress
+                          ? 'rgba(139, 92, 246, 0.04)'
+                          : isArrived
+                            ? 'rgba(59, 130, 246, 0.03)'
+                            : isOverdueSchedule
+                              ? 'rgba(239, 68, 68, 0.03)'
+                              : theme.cardBg,
+                        borderColor: isInProgress
+                          ? 'rgba(139, 92, 246, 0.40)'
+                          : isArrived
+                            ? 'rgba(59, 130, 246, 0.35)'
+                            : isOverdueSchedule
+                              ? 'rgba(239, 68, 68, 0.35)'
+                              : isPending
+                                ? `color-mix(in srgb, ${theme.accent} 30%, ${theme.border})`
+                                : theme.border,
                       }}
                     >
                       <div>
-                        {/* Topo do Card: Pill de Horário (com dot redondo apenas p/ pendente ou atrasado) + Status */}
+                        {/* Topo do Card: Pill de Horário + Status */}
                         <div className="flex items-center justify-between gap-2 mb-3.5">
                           <div className="flex items-center gap-2 min-w-0">
                             <div
@@ -427,15 +454,31 @@ export default function UpcomingConfirmationsCenter({
                               style={{
                                 background: 'var(--theme-bg)',
                                 border: `1px solid ${
-                                  isPastSchedule
-                                    ? 'rgba(239, 68, 68, 0.35)'
-                                    : isPending
-                                      ? `color-mix(in srgb, ${theme.accent} 35%, transparent)`
-                                      : theme.border
+                                  isInProgress
+                                    ? 'rgba(139, 92, 246, 0.40)'
+                                    : isArrived
+                                      ? 'rgba(59, 130, 246, 0.35)'
+                                      : isOverdueSchedule
+                                        ? 'rgba(239, 68, 68, 0.35)'
+                                        : isPending
+                                          ? `color-mix(in srgb, ${theme.accent} 35%, transparent)`
+                                          : theme.border
                                 }`,
                               }}
                             >
-                              {isPastSchedule ? (
+                              {isInProgress ? (
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0 animate-pulse"
+                                  style={{ backgroundColor: '#8B5CF6' }}
+                                  title="Em atendimento"
+                                />
+                              ) : isArrived ? (
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: '#3B82F6' }}
+                                  title="Cliente chegou"
+                                />
+                              ) : isOverdueSchedule ? (
                                 <span
                                   className="w-2 h-2 rounded-full shrink-0"
                                   style={{ backgroundColor: '#EF4444' }}
@@ -451,7 +494,7 @@ export default function UpcomingConfirmationsCenter({
 
                               <span
                                 className="text-sm font-bold tabular-nums"
-                                style={{ color: isPastSchedule ? '#EF4444' : theme.textPrimary }}
+                                style={{ color: isOverdueSchedule ? '#EF4444' : theme.textPrimary }}
                               >
                                 {format(scheduledDate, 'HH:mm')}
                               </span>

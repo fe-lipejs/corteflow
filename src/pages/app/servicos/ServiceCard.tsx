@@ -9,17 +9,20 @@ interface Props {
   service: Service;
   onEdit: (s: Service) => void;
   onRename?: (s: Service, newName: string) => Promise<void>;
+  onToggleActive?: (s: Service, nextActive: boolean) => Promise<void>;
   onDelete: (s: Service) => void;
 }
 
-export default function ServiceCard({ service: s, onEdit, onRename, onDelete }: Props) {
+export default function ServiceCard({ service: s, onEdit, onRename, onToggleActive, onDelete }: Props) {
   const { theme } = useTheme();
   const accent = theme.accent;
   const initials = s.name.substring(0, 2).toUpperCase();
+  const isActive = s.active !== false;
 
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(s.name);
   const [savingRename, setSavingRename] = useState(false);
+  const [togglingActive, setTogglingActive] = useState(false);
 
   const handleConfirmRename = async () => {
     const trimmed = draftName.trim();
@@ -40,6 +43,16 @@ export default function ServiceCard({ service: s, onEdit, onRename, onDelete }: 
     }
   };
 
+  const handleToggleActiveClick = async () => {
+    if (!onToggleActive || togglingActive) return;
+    try {
+      setTogglingActive(true);
+      await onToggleActive(s, !isActive);
+    } finally {
+      setTogglingActive(false);
+    }
+  };
+
   const isLight =
     theme.id === 'elegant' ||
     (theme.bg && (theme.bg.toLowerCase().startsWith('#f') || theme.bg.toLowerCase().startsWith('#fff')));
@@ -50,13 +63,23 @@ export default function ServiceCard({ service: s, onEdit, onRename, onDelete }: 
       style={{
         borderColor: isLight ? '#E2E8F0' : theme.border,
         background: isLight ? '#FFFFFF' : theme.cardBg,
+        opacity: isActive ? 1 : 0.78,
         boxShadow: isLight
           ? '0 2px 8px -1px rgba(0, 0, 0, 0.08), 0 1px 3px -1px rgba(0, 0, 0, 0.04)'
           : '0 10px 25px -5px rgba(0, 0, 0, 0.45)',
       }}
     >
       {/* Top accent bar */}
-      <div className="h-1 w-full flex-shrink-0" style={{ background: `linear-gradient(90deg, ${accent}, ${accent}60)` }} />
+      <div
+        className="h-1 w-full flex-shrink-0"
+        style={{
+          background: isActive
+            ? `linear-gradient(90deg, ${accent}, ${accent}60)`
+            : isLight
+              ? '#CBD5E1'
+              : 'rgba(255, 255, 255, 0.16)',
+        }}
+      />
 
       {/* Image / Initials */}
       <div
@@ -70,13 +93,18 @@ export default function ServiceCard({ service: s, onEdit, onRename, onDelete }: 
           <img
             src={s.photo_url}
             alt={s.name}
-            className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+            className={`w-full h-full object-cover transition-opacity ${
+              isActive ? 'opacity-90 group-hover:opacity-100' : 'opacity-55 grayscale-[35%]'
+            }`}
           />
         ) : (
           <div className="flex flex-col items-center gap-2">
             <div
               className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold font-serif shadow-sm"
-              style={{ background: `${accent}20`, color: accent }}
+              style={{
+                background: isActive ? `${accent}20` : (isLight ? '#E2E8F0' : 'rgba(255,255,255,0.08)'),
+                color: isActive ? accent : (isLight ? '#64748B' : theme.textSecondary),
+              }}
             >
               {initials}
             </div>
@@ -107,18 +135,18 @@ export default function ServiceCard({ service: s, onEdit, onRename, onDelete }: 
         <span
           className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide border shadow-sm backdrop-blur-md"
           style={{
-            background: s.active
-              ? (isLight ? '#DCFCE7' : 'rgba(6, 78, 59, 0.8)')
-              : (isLight ? '#FEE2E2' : 'rgba(136, 19, 55, 0.8)'),
-            color: s.active
+            background: isActive
+              ? (isLight ? '#DCFCE7' : 'rgba(6, 78, 59, 0.85)')
+              : (isLight ? '#FEE2E2' : 'rgba(136, 19, 55, 0.85)'),
+            color: isActive
               ? (isLight ? '#166534' : '#86EFAC')
               : (isLight ? '#991B1B' : '#FCA5A5'),
-            borderColor: s.active
+            borderColor: isActive
               ? (isLight ? '#86EFAC' : 'rgba(52, 211, 153, 0.4)')
               : (isLight ? '#FCA5A5' : 'rgba(251, 113, 133, 0.4)'),
           }}
         >
-          {s.active ? 'Ativo' : 'Inativo'}
+          {isActive ? 'Ativo' : 'Desativado'}
         </span>
       </div>
 
@@ -297,12 +325,57 @@ export default function ServiceCard({ service: s, onEdit, onRename, onDelete }: 
 
         <div className="mt-auto" />
 
+        {/* Quick Active / Inactive Toggle */}
+        {onToggleActive && (
+          <div
+            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border mt-2"
+            style={{
+              borderColor: isLight ? '#E2E8F0' : theme.border,
+              background: isLight ? '#F8FAFC' : 'rgba(255, 255, 255, 0.03)',
+            }}
+          >
+            <div className="min-w-0">
+              <p
+                className="text-xs font-bold leading-tight truncate"
+                style={{ color: isLight ? '#0F172A' : theme.textPrimary }}
+              >
+                {isActive ? 'Serviço ativo' : 'Serviço desativado'}
+              </p>
+              <p
+                className="text-[10px] leading-tight truncate mt-0.5"
+                style={{ color: isLight ? '#64748B' : theme.textSecondary }}
+              >
+                {isActive ? 'Visível para agendar' : 'Oculto na página pública'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActive}
+              disabled={togglingActive}
+              onClick={handleToggleActiveClick}
+              title={isActive ? 'Desativar serviço (mantém no catálogo)' : 'Ativar serviço'}
+              className="w-10 h-5 rounded-full relative transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+              style={{
+                background: isActive ? accent : (isLight ? '#CBD5E1' : theme.border),
+              }}
+            >
+              <span
+                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${
+                  isActive ? 'left-5' : 'left-0.5'
+                }`}
+              />
+            </button>
+          </div>
+        )}
+
         {/* Actions */}
         <div
           className="grid grid-cols-2 gap-2 pt-3 border-t mt-3"
           style={{ borderColor: isLight ? '#F1F5F9' : theme.border }}
         >
           <button
+            type="button"
             onClick={() => onEdit(s)}
             className="flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer hover:opacity-90"
             style={{
@@ -314,6 +387,7 @@ export default function ServiceCard({ service: s, onEdit, onRename, onDelete }: 
             <Edit className="w-3.5 h-3.5" /> Editar
           </button>
           <button
+            type="button"
             onClick={() => onDelete(s)}
             className="flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer hover:opacity-90"
             style={{
