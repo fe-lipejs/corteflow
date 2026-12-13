@@ -177,17 +177,21 @@ export default function BookingDetailSheet({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[90] bg-black/55 backdrop-blur-[2px] touch-none"
+        className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[90] backdrop-blur-md touch-none"
+        style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.24))' }}
         onClick={onClose}
       />
 
       {/* Sheet */}
       <div
-        className="fixed inset-x-0 top-[5.5rem] bottom-0 md:top-0 md:right-0 md:left-auto md:bottom-0 z-[100] flex flex-col w-full md:w-[480px] rounded-t-[28px] md:rounded-none shadow-2xl overflow-hidden overscroll-contain"
+        className="fixed inset-x-0 top-[5.5rem] bottom-0 md:top-0 md:right-0 md:left-auto md:bottom-0 z-[100] flex flex-col w-full md:w-[480px] rounded-t-[28px] md:rounded-l-[28px] md:rounded-tr-none overflow-hidden overscroll-contain"
         style={{
-          background: 'var(--theme-bg)',
-          borderTop: '1px solid var(--theme-border)',
-          borderLeft: '1px solid var(--theme-border)',
+          background: 'var(--glass-surface-strong, var(--theme-bg))',
+          backdropFilter: 'saturate(200%) blur(32px)',
+          WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+          borderTop: '1px solid var(--glass-border, var(--theme-border))',
+          borderLeft: '1px solid var(--glass-border, var(--theme-border))',
+          boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >

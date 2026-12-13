@@ -565,8 +565,6 @@ function Hero({
       id="inicio"
       className="rf-hero"
     >
-      <br /><br />
-
       <div className="rf-container rf-hero-container">
         <div className="rf-hero-copy">
           <Reveal>
@@ -577,7 +575,7 @@ function Hero({
 
           <Reveal delay={0.08}>
             <h1>
-              Seu salão agendando sozinho,
+              Seu salão agendando
               <br />
               <span>mesmo enquanto você atende.</span>
             </h1>
@@ -585,7 +583,7 @@ function Hero({
 
           <Reveal delay={0.14}>
             <p className="rf-hero-description">
-              Sua cliente entra na sua página, com a sua logo e as suas cores, escolhe o serviço e o horário e já paga no Pix. Sem robô de &ldquo;digite 1, digite 2&rdquo;. Sem você parar o atendimento para responder WhatsApp.
+              Envie o link do seu salão. Sua cliente escolhe o horário sozinha, paga o sinal no Pix e tudo já cai pronto na sua agenda.
             </p>
           </Reveal>
 
@@ -606,7 +604,7 @@ function Hero({
                 onClick={onOpenDemo}
               >
                 <Play size={14} />
-                Ver como funciona
+                Ver na prática
               </button>
             </div>
 
@@ -648,25 +646,25 @@ function Hero({
 }
 
 /* =========================================================
-   DOR ESPELHADA — VOCÊ SE RECONHECE?
+   DOR ESPELHADA — CURTA E DIRETA
    ========================================================= */
 
 function ProblemSection({ onOpenForm }: { onOpenForm: (source: string) => void }) {
   const problems = [
     {
       number: "01",
-      title: "Cliente chamando no WhatsApp enquanto você atende",
-      text: "Você está com a mão na cliente, o celular não para de vibrar e, quando finalmente consegue responder, ela já fechou horário em outro lugar.",
+      title: "WhatsApp vibrando no meio do atendimento",
+      text: "Você demora para responder e a cliente fecha em outro salão.",
     },
     {
       number: "02",
-      title: "Horário vago porque ninguém respondeu na hora",
-      text: "Quem lembra de agendar à noite ou no intervalo não quer esperar horas — e muito menos conversar com robô chato de \"digite 1, digite 2\".",
+      title: "Horário perdido de noite ou no domingo",
+      text: "Quem quer agendar à noite não espera até amanhã — acaba marcando em outro lugar.",
     },
     {
       number: "03",
-      title: "Cliente que marca, falta e você perde o horário",
-      text: "Sem pagamento ou sinal no Pix, a cliente desmarca em cima da hora ou some. A cadeira fica vazia e aquele dinheiro não volta mais.",
+      title: "Cliente que falta de última hora",
+      text: "Sem sinal no Pix, a cadeira fica vazia e o horário não volta.",
     },
   ];
 
@@ -682,11 +680,9 @@ function ProblemSection({ onOpenForm }: { onOpenForm: (source: string) => void }
 
           <Reveal delay={0.08}>
             <h2>
-              Três cenas que
+              Três motivos que
               <br />
-              fazem você perder
-              <br />
-              <span>dinheiro todo dia.</span>
+              <span>deixam sua agenda vazia.</span>
             </h2>
           </Reveal>
         </div>
@@ -748,7 +744,7 @@ function BookingSection() {
         <div className="rf-section-intro">
           <Reveal>
             <SectionEyebrow>
-              COMO FUNCIONA · EM 3 PASSOS SIMPLES
+              COMO FUNCIONA · EM 3 PASSOS
             </SectionEyebrow>
           </Reveal>
 
@@ -762,7 +758,7 @@ function BookingSection() {
 
           <Reveal delay={0.16}>
             <p>
-              Você não precisa perder horas configurando nada sozinha. A gente monta sua prévia com as suas cores para você testar na prática com suas clientes.
+              A gente monta sua prévia com as suas cores para você testar na prática.
             </p>
           </Reveal>
         </div>
@@ -776,18 +772,18 @@ function BookingSection() {
             {[
               {
                 icon: Globe2,
-                title: "1. A gente monta sua página com a sua logo e suas cores",
-                text: "Você informa o nome do seu salão e recebe no WhatsApp a prévia com a identidade da sua marca — bonita, limpa e fácil de usar no celular.",
+                title: "1. Montamos com sua logo e suas cores",
+                text: "Receba o link no WhatsApp pronto para usar no celular.",
               },
               {
                 icon: CalendarDays,
-                title: "2. Você coloca o link na bio do Instagram e no WhatsApp",
-                text: "Sua cliente abre o link, escolhe o serviço, o dia e o horário sozinha — e ainda pode incluir outro serviço junto no mesmo atendimento.",
+                title: "2. Coloque o link na bio e no WhatsApp",
+                text: "Sua cliente marca sozinha e ainda pode incluir outro serviço junto.",
               },
               {
                 icon: ShieldCheck,
-                title: "3. Ela agenda e paga no Pix; você vê tudo no painel",
-                text: "O Pix cai com a segurança do Mercado Pago e você só abre o painel para acompanhar a agenda organizada e o faturamento da semana.",
+                title: "3. Ela paga no Pix; você acompanha tudo",
+                text: "Agenda e faturamento organizados em uma tela, com Mercado Pago.",
               },
             ].map((item, index) => {
               const Icon = item.icon;
@@ -825,18 +821,18 @@ function ComparisonSection({ onOpenForm }: { onOpenForm: (source: string) => voi
   const rows = [
     {
       topic: "Agendamento 24h",
-      before: "WhatsApp parado enquanto você atende ou robô de \"digite 1\"",
-      raffros: "Cliente escolhe o serviço e marca sozinha em 30 segundos",
+      before: "Demora para responder enquanto você atende",
+      raffros: "Cliente marca sozinha em 30s",
     },
     {
-      topic: "Fim das faltas no Pix",
-      before: "Marca no fio do bigode, falta e deixa sua cadeira vazia",
-      raffros: "Sinal ou pagamento no Pix via Mercado Pago na hora",
+      topic: "Fim das faltas",
+      before: "Marca e some em cima da hora",
+      raffros: "Sinal no Pix via Mercado Pago",
     },
     {
-      topic: "Agenda e faturamento claros",
-      before: "Caderno de papel e conta no chute no fim da semana",
-      raffros: "Agenda organizada e previsão de faturamento em uma tela",
+      topic: "Caixa da semana",
+      before: "Caderno e conta no chute",
+      raffros: "Agenda e faturamento na hora",
     },
   ];
 
@@ -863,7 +859,7 @@ function ComparisonSection({ onOpenForm }: { onOpenForm: (source: string) => voi
           <div className="rf-compare-table" role="table" aria-label="Comparação WhatsApp versus RAFFROS">
             <div className="rf-compare-head" role="row">
               <div className="rf-compare-head-topic" role="columnheader">Na prática</div>
-              <div className="rf-compare-head-old" role="columnheader">WhatsApp / robô chato</div>
+              <div className="rf-compare-head-old" role="columnheader">Só no WhatsApp</div>
               <div className="rf-compare-head-new" role="columnheader">RAFFROS</div>
             </div>
 
@@ -907,7 +903,7 @@ function ComparisonSection({ onOpenForm }: { onOpenForm: (source: string) => voi
 }
 
 /* =========================================================
-   BENEFÍCIOS EM DINHEIRO E TEMPO + PAINEL REAL
+   PAINEL REAL + 3 BENEFÍCIOS ESSENCIAIS
    ========================================================= */
 
 function DashboardSection() {
@@ -920,21 +916,21 @@ function DashboardSection() {
         <div className="rf-dashboard-copy">
           <Reveal>
             <SectionEyebrow dark>
-              MAIS DINHEIRO NO CAIXA · MAIS TEMPO PARA VOCÊ
+              PAINEL DA DONA DO SALÃO
             </SectionEyebrow>
           </Reveal>
 
           <Reveal delay={0.08}>
             <h2>
-              <span className="rf-highlight-orange">Agenda organizada,</span>
+              <span className="rf-highlight-orange">Agenda e caixa,</span>
               <br />
-              <span className="rf-highlight-white">caixa claro e sem caderno.</span>
+              <span className="rf-highlight-white">sem caderno.</span>
             </h2>
           </Reveal>
 
           <Reveal delay={0.16}>
             <p>
-              Você abre o painel no celular ou computador e vê todos os atendimentos, o faturamento do dia e a previsão da semana em segundos.
+              Atendimentos e previsão da semana em segundos.
             </p>
           </Reveal>
         </div>
@@ -946,26 +942,20 @@ function DashboardSection() {
         <div className="rf-feature-strip">
           <div>
             <span>01</span>
-            <strong>Menos horário perdido</strong>
-            <p>Sua cliente marca sozinha assim que pensa em agendar, sem esperar você terminar o atendimento.</p>
+            <strong>Menos falta no Pix</strong>
+            <p>Sinal antecipado via Mercado Pago garante o horário.</p>
           </div>
 
           <div>
             <span>02</span>
-            <strong>Menos falta com Pix antecipado</strong>
-            <p>Sinal ou pagamento no Pix via Mercado Pago garante compromisso real e evita cadeira vazia.</p>
+            <strong>Agenda sem caderno</strong>
+            <p>Horários, clientes e extras salvos em um só lugar.</p>
           </div>
 
           <div>
             <span>03</span>
-            <strong>Agenda organizada sem caderno</strong>
-            <p>Todos os horários, serviços e clientes salvos — e ela ainda pode incluir outro serviço no mesmo horário.</p>
-          </div>
-
-          <div>
-            <span>04</span>
-            <strong>Previsão de faturamento da semana</strong>
-            <p>Veja quanto vai entrar nos próximos dias em uma tela só, sem perder tempo fazendo conta na mão.</p>
+            <strong>Previsão da semana</strong>
+            <p>Veja quanto vai faturar antes mesmo do dia começar.</p>
           </div>
         </div>
       </div>
@@ -974,32 +964,32 @@ function DashboardSection() {
 }
 
 /* =========================================================
-   PROVA REAL DO PRODUTO FUNCIONANDO
+   VITRINE REAL — OS MOCKUPS SÃO OS ATORES
    ========================================================= */
 
 function RealProductGallery() {
   const screens = [
     {
       number: "01",
-      label: "PÁGINA DO SEU SALÃO",
-      title: "Com a sua logo e suas cores.",
-      text: "A cliente abre o seu link no celular, escolhe o serviço, o dia e o horário sem baixar aplicativo e sem robô chato.",
+      label: "SUA PÁGINA",
+      title: "Sua logo. Suas cores.",
+      text: "Sua cliente marca direto no celular, sem baixar aplicativo.",
       image: M.booking,
       className: "rf-gallery-main",
     },
     {
       number: "02",
-      label: "MAIS VALOR POR CLIENTE",
-      title: "Ela ainda pode incluir outro serviço.",
-      text: "Na hora de confirmar, sua cliente vê seus outros serviços e pode incluir mais um no mesmo horário — aumentando seu faturamento sem esforço.",
+      label: "MAIS TICKET",
+      title: "Inclui outro serviço.",
+      text: "Mais um serviço no mesmo horário.",
       image: M.services,
       className: "",
     },
     {
       number: "03",
       label: "MERCADO PAGO",
-      title: "Pix na hora. Sem dor de cabeça.",
-      text: "Você escolhe se cobra sinal ou valor integral no Pix pela própria página, com a segurança do Mercado Pago.",
+      title: "Pix na hora.",
+      text: "Sinal ou valor total direto na página.",
       image: M.pix,
       className: "",
     },
@@ -1011,7 +1001,7 @@ function RealProductGallery() {
         <div className="rf-real-gallery-heading">
           <Reveal>
             <SectionEyebrow dark>
-              VEJA NA PRÁTICA · TELAS REAIS DA RAFFROS
+              TELAS REAIS DA RAFFROS
             </SectionEyebrow>
           </Reveal>
 
@@ -1019,14 +1009,8 @@ function RealProductGallery() {
             <h2>
               Sua cliente agenda fácil.
               <br />
-              <span>Seu salão parece ainda maior.</span>
+              <span>Seu salão fatura mais.</span>
             </h2>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            <p>
-              Veja telas reais do aplicativo funcionando. Peça sua prévia grátis para ver como fica com o nome, a logo e as cores do seu espaço.
-            </p>
           </Reveal>
         </div>
 
@@ -1070,7 +1054,7 @@ function RealProductGallery() {
 function PricingSection({ onOpenForm }: { onOpenForm: (source: string) => void }) {
   const offerFeatures = [
     "Página pronta com a sua logo e suas cores",
-    "Agendamento 24h sem robô de \"digite 1\"",
+    "Agenda aberta 24h pelo seu link no Instagram e WhatsApp",
     "Cliente pode incluir outro serviço no mesmo horário",
     "Sinal no Pix via Mercado Pago + suporte 24h",
   ];
@@ -3051,9 +3035,10 @@ export default function LandingPage() {
 
         .rf-feature-strip {
           display: grid;
-          grid-template-columns: repeat(4,1fr);
-          border-top: 1px solid rgba(255,255,255,.1);
-          margin-top: 80px;
+          grid-template-columns: repeat(3,1fr);
+          gap: 14px;
+          border-top: 0;
+          margin-top: 72px;
         }
 
         .rf-feature-strip > div {
@@ -4882,16 +4867,7 @@ export default function LandingPage() {
           }
 
           .rf-feature-strip {
-            grid-template-columns: repeat(2,1fr);
-          }
-
-          .rf-feature-strip > div:nth-child(2) {
-            border-right: 0;
-          }
-
-          .rf-feature-strip > div:nth-child(1),
-          .rf-feature-strip > div:nth-child(2) {
-            border-bottom: 1px solid rgba(255,255,255,.1);
+            grid-template-columns: 1fr;
           }
 
           .rf-audience-grid,
@@ -6502,8 +6478,8 @@ export default function LandingPage() {
             }
 
             main .rf-hero-container {
-              padding-top: calc(74px + var(--app-safe-top, env(safe-area-inset-top, 0px))) !important;
-              padding-bottom: 16px !important;
+              padding-top: calc(64px + var(--app-safe-top, env(safe-area-inset-top, 0px))) !important;
+              padding-bottom: 8px !important;
               display: flex !important;
               flex-direction: column !important;
               align-items: flex-start !important;
@@ -6516,18 +6492,18 @@ export default function LandingPage() {
             }
 
             main .rf-hero h1 {
-              font-size: clamp(39px, 11.5vw, 54px) !important;
-              line-height: .94 !important;
-              letter-spacing: -.07em !important;
-              font-weight: 730 !important;
-              margin: 16px 0 16px !important;
+              font-size: clamp(31px, 8.8vw, 42px) !important;
+              line-height: .96 !important;
+              letter-spacing: -.06em !important;
+              font-weight: 740 !important;
+              margin: 12px 0 10px !important;
             }
 
             main .rf-hero-description {
-              font-size: 15px !important;
-              line-height: 1.6 !important;
-              margin: 0 0 24px !important;
-              max-width: 360px !important;
+              font-size: 14px !important;
+              line-height: 1.5 !important;
+              margin: 0 0 16px !important;
+              max-width: 340px !important;
               color: rgba(255, 255, 255, 0.78) !important;
             }
 
@@ -6537,7 +6513,7 @@ export default function LandingPage() {
               width: 100% !important;
               max-width: 350px !important;
               gap: 8px !important;
-              margin: 0 0 16px 0 !important;
+              margin: 0 0 10px 0 !important;
               box-sizing: border-box !important;
             }
 
@@ -6568,14 +6544,16 @@ export default function LandingPage() {
             main .rf-hero .rf-secondary-button {
               color: rgba(255, 255, 255, 0.88) !important;
               border-color: rgba(255, 255, 255, 0.16) !important;
-              background: #1C1C22 !important;
+              background: rgba(255, 255, 255, 0.06) !important;
+              backdrop-filter: blur(16px) !important;
+              -webkit-backdrop-filter: blur(16px) !important;
             }
 
             main .rf-hero-product {
               width: 100% !important;
               min-height: auto !important;
-              margin-top: 4px !important;
-              margin-bottom: 24px !important;
+              margin-top: 12px !important;
+              margin-bottom: 8px !important;
               display: flex !important;
               justify-content: center !important;
               overflow: visible !important;
@@ -6585,18 +6563,27 @@ export default function LandingPage() {
             main .rf-hero .rf-real-phone-wrap,
             main .rf-real-phone-wrap {
               width: 100% !important;
-              max-width: 320px !important;
+              max-width: 280px !important;
               height: auto !important;
-              min-height: 590px !important;
+              min-height: 490px !important;
               margin: 0 auto !important;
               transform: none !important;
               display: flex !important;
-              align-items: center !important;
+              align-items: flex-start !important;
               justify-content: center !important;
             }
 
+            main .rf-hero-trust-slot {
+              display: none !important;
+            }
+
+            main .rf-hero-risk {
+              margin-top: 6px !important;
+              font-size: 11.5px !important;
+            }
+
             main .rf-real-phone {
-              width: min(290px, 82vw) !important;
+              width: min(275px, 78vw) !important;
               opacity: 1 !important;
               visibility: visible !important;
               display: block !important;
@@ -6621,33 +6608,16 @@ export default function LandingPage() {
               box-sizing: border-box !important;
             }
 
-            main .rf-hero-trust-slot {
-              order: 6 !important;
-              width: 100% !important;
-              max-width: 340px !important;
-            }
-
-            main .rf-hero-trust {
-              width: 100% !important;
-              max-width: 340px !important;
-              margin-top: 4px !important;
-              padding-top: 14px !important;
-              border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
-              box-sizing: border-box !important;
-            }
-
             main .rf-feature-strip {
               grid-template-columns: 1fr !important;
               gap: 12px !important;
-              margin-top: 36px !important;
+              margin-top: 32px !important;
               border-top: none !important;
             }
 
             main .rf-feature-strip > div {
               padding: 18px 20px !important;
-              border: 1px solid rgba(255, 255, 255, 0.08) !important;
-              border-radius: 16px !important;
-              background: #18181D !important;
+              border-radius: 20px !important;
             }
 
             main .rf-feature-strip strong {

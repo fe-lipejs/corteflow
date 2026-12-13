@@ -363,9 +363,26 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+// ─── Color Luminance Helper ───────────────────────────────────────────────────
+function isLightHexColor(color?: string): boolean {
+  if (!color || !color.startsWith('#')) return false;
+  let hex = color.slice(1).trim();
+  if (hex.length === 3) {
+    hex = hex.split('').map((c) => c + c).join('');
+  }
+  if (hex.length !== 6) return false;
+  const r = parseInt(hex.substring(0, 2), 16);
+  const g = parseInt(hex.substring(2, 4), 16);
+  const b = parseInt(hex.substring(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.52;
+}
+
 // ─── Apply CSS Variables ──────────────────────────────────────────────────────
 function applyThemeToDOM(tokens: ThemeTokens) {
   const root = document.documentElement;
+  const isLight = tokens.id === 'elegant' || isLightHexColor(tokens.bg);
 
   root.style.setProperty('--theme-bg', tokens.bg);
   root.style.setProperty('--theme-bg-card', tokens.bgCard);
@@ -432,6 +449,76 @@ function applyThemeToDOM(tokens: ThemeTokens) {
   root.style.setProperty('--theme-skeleton-shimmer', tokens.skeletonShimmer);
   root.style.setProperty('--theme-scrollbar-thumb', tokens.scrollbarThumb);
   root.style.setProperty('--theme-scrollbar-track', tokens.scrollbarTrack);
+
+  // ── Apple iOS 26 / iPhone 17 Liquid Glass Tokens (bright crystal in light mode, obsidian in dark) ──
+  root.style.setProperty(
+    '--glass-canvas-bg',
+    isLight
+      ? `radial-gradient(ellipse 85% 55% at 12% -5%, color-mix(in srgb, ${tokens.accent} 6%, transparent), transparent 62%), radial-gradient(ellipse 70% 50% at 92% 18%, color-mix(in srgb, ${tokens.accent} 4%, transparent), transparent 60%), ${tokens.bg}`
+      : `radial-gradient(ellipse 85% 55% at 15% -5%, color-mix(in srgb, ${tokens.accent} 14%, transparent), transparent 62%), radial-gradient(ellipse 65% 48% at 90% 20%, color-mix(in srgb, ${tokens.accent} 9%, transparent), transparent 58%), ${tokens.bg}`
+  );
+  root.style.setProperty(
+    '--glass-surface',
+    isLight
+      ? `color-mix(in srgb, ${tokens.cardBg} 88%, transparent)`
+      : `color-mix(in srgb, ${tokens.cardBg} 68%, transparent)`
+  );
+  root.style.setProperty(
+    '--glass-surface-strong',
+    isLight
+      ? `color-mix(in srgb, ${tokens.cardBg} 94%, transparent)`
+      : `color-mix(in srgb, ${tokens.cardBg} 84%, transparent)`
+  );
+  root.style.setProperty(
+    '--glass-surface-subtle',
+    isLight
+      ? `color-mix(in srgb, ${tokens.cardBg} 62%, transparent)`
+      : `rgba(255, 255, 255, 0.05)`
+  );
+  root.style.setProperty(
+    '--glass-border',
+    isLight
+      ? `color-mix(in srgb, ${tokens.border} 65%, rgba(15, 23, 42, 0.06))`
+      : 'rgba(255, 255, 255, 0.14)'
+  );
+  root.style.setProperty(
+    '--glass-border-subtle',
+    isLight
+      ? `color-mix(in srgb, ${tokens.border} 58%, transparent)`
+      : 'rgba(255, 255, 255, 0.10)'
+  );
+  root.style.setProperty(
+    '--glass-specular',
+    isLight
+      ? 'inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.025)'
+      : 'inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.25)'
+  );
+  root.style.setProperty(
+    '--glass-shadow',
+    isLight
+      ? '0 10px 28px -12px rgba(15, 23, 42, 0.07), 0 2px 8px -2px rgba(15, 23, 42, 0.035)'
+      : '0 18px 44px -14px rgba(0, 0, 0, 0.55), 0 2px 10px -2px rgba(0, 0, 0, 0.35)'
+  );
+  root.style.setProperty(
+    '--glass-shadow-float',
+    isLight
+      ? '0 22px 52px -16px rgba(15, 23, 42, 0.14), 0 4px 16px -4px rgba(15, 23, 42, 0.05)'
+      : '0 28px 64px -16px rgba(0, 0, 0, 0.72), 0 4px 18px -4px rgba(0, 0, 0, 0.45)'
+  );
+  root.style.setProperty(
+    '--glass-input-bg',
+    isLight ? `color-mix(in srgb, ${tokens.inputBg} 86%, transparent)` : 'rgba(255, 255, 255, 0.06)'
+  );
+  root.style.setProperty(
+    '--glass-pill-bg',
+    isLight ? `color-mix(in srgb, ${tokens.cardBg} 88%, transparent)` : 'rgba(255, 255, 255, 0.08)'
+  );
+  root.style.setProperty(
+    '--glass-overlay-scrim',
+    isLight ? 'rgba(15, 23, 42, 0.24)' : 'rgba(0, 0, 0, 0.66)'
+  );
+  root.style.setProperty('--glass-blur', '22px');
+  root.style.setProperty('--glass-blur-strong', '28px');
 
   // Also update body background directly for immediate visual feedback
   document.body.style.background = tokens.bg;
@@ -507,10 +594,10 @@ export const ThemeProvider: React.FC<{
       ...(isLightMode && {
         shadowAccent: 'none',
         btnPrimaryHover: 'none',
-        cardShadow: 'none',
-        shadowSm: 'none',
-        shadowMd: 'none',
-        shadowLg: 'none',
+        cardShadow: 'inset 0 1px 0 rgba(255,255,255,0.9), 0 10px 28px -12px rgba(15,23,42,0.08)',
+        shadowSm: '0 2px 8px -2px rgba(15,23,42,0.05)',
+        shadowMd: '0 10px 26px -10px rgba(15,23,42,0.08)',
+        shadowLg: '0 20px 44px -14px rgba(15,23,42,0.12)',
       }),
       ...(customPalette?.background && { bg: customPalette.background }),
       ...(customPalette?.card && {

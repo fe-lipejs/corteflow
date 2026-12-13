@@ -614,12 +614,18 @@ export default function BookingModal({
   const STEPS = ['Serviço', 'Profissional', 'Horário', 'Confirmar'];
 
   return createPortal(
-    <div className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 bg-black/55 backdrop-blur-[2px] overscroll-none">
+    <div
+      className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 backdrop-blur-md overscroll-none"
+      style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.24))' }}
+    >
       <div
-        className="relative w-full max-w-lg md:rounded-3xl rounded-t-[28px] border shadow-2xl flex flex-col h-full max-h-full md:h-auto md:max-h-[90dvh] overflow-hidden"
+        className="relative w-full max-w-lg md:rounded-[28px] rounded-t-[28px] flex flex-col h-full max-h-full md:h-auto md:max-h-[90dvh] overflow-hidden"
         style={{
-          background: 'var(--theme-card-bg)',
-          borderColor: 'var(--theme-border)',
+          background: 'var(--glass-surface-strong, var(--theme-card-bg))',
+          backdropFilter: 'saturate(200%) blur(32px)',
+          WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+          border: '1px solid var(--glass-border, var(--theme-border))',
+          boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
@@ -629,7 +635,10 @@ export default function BookingModal({
         </div>
 
         {/* Header */}
-        <div className="px-6 py-4 sm:p-6 sm:pb-5 shrink-0 border-b" style={{ borderColor: 'var(--theme-border)' }}>
+        <div
+          className="px-6 py-4 sm:p-6 sm:pb-5 shrink-0 border-b"
+          style={{ borderColor: 'var(--glass-border-subtle, var(--theme-border))' }}
+        >
           <div className="flex justify-between items-start mb-3 sm:mb-5">
             <div>
               <h2 className="font-serif text-xl sm:text-2xl font-bold" style={{ color: 'var(--theme-text-primary)' }}>
@@ -1442,7 +1451,13 @@ export default function BookingModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col gap-3 p-6 pt-4 shrink-0 border-t" style={{ borderColor: 'var(--theme-border)' }}>
+        <div
+          className="flex flex-col gap-3 p-6 pt-4 shrink-0 border-t"
+          style={{
+            borderColor: 'var(--glass-border-subtle, var(--theme-border))',
+            background: 'var(--glass-surface-subtle, transparent)',
+          }}
+        >
           {error && (
             <div
               className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold text-center"
@@ -1494,7 +1509,11 @@ export default function BookingModal({
         {showAddServicePicker && step === 4 && (
           <div
             className="absolute inset-0 z-30 flex flex-col overflow-hidden"
-            style={{ background: 'var(--theme-card-bg)' }}
+            style={{
+              background: 'var(--glass-surface-strong, var(--theme-card-bg))',
+              backdropFilter: 'saturate(200%) blur(32px)',
+              WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+            }}
           >
             {/* Header do Popup */}
             <div
@@ -1679,7 +1698,10 @@ export default function BookingModal({
             {/* Rodapé do Popup com Resumo Vivo + Botão Concluir */}
             <div
               className="px-6 py-4 border-t flex items-center justify-between gap-4 shrink-0"
-              style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card-bg)' }}
+              style={{
+                borderColor: 'var(--glass-border-subtle, var(--theme-border))',
+                background: 'var(--glass-surface-subtle, var(--theme-card-bg))',
+              }}
             >
               <div className="min-w-0">
                 <p className="text-[11px] font-medium truncate" style={{ color: 'var(--theme-text-secondary)' }}>

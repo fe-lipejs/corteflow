@@ -74,6 +74,21 @@
   --theme-scrollbar-thumb: #CBD5E1;
   --theme-scrollbar-track: #F8FAFC;
 
+  /* Apple iOS 26 / iPhone 17 Liquid Glass defaults */
+  --glass-canvas-bg: radial-gradient(ellipse 85% 55% at 12% -5%, rgba(255, 30, 138, 0.08), transparent 62%), #F8FAFC;
+  --glass-surface: rgba(255, 255, 255, 0.74);
+  --glass-surface-strong: rgba(255, 255, 255, 0.84);
+  --glass-surface-subtle: rgba(255, 255, 255, 0.56);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-border-subtle: rgba(226, 232, 240, 0.72);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(15, 23, 42, 0.03);
+  --glass-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.09), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+  --glass-shadow-float: 0 24px 56px -16px rgba(15, 23, 42, 0.16), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+  --glass-input-bg: rgba(255, 255, 255, 0.72);
+  --glass-pill-bg: rgba(255, 255, 255, 0.72);
+  --glass-blur: 24px;
+  --glass-blur-strong: 32px;
+
   /* Legacy compat aliases */
   --color-cream: var(--theme-bg);
   --color-cream-dark: var(--theme-bg-sidebar);
@@ -182,46 +197,81 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   box-shadow: var(--theme-shadow-accent);
 }
 
-/* ─── Glass Cards (themed) ─────────────────────────────────────────────────── */
+/* ─── Glass Cards (Apple Liquid Glass) ──────────────────────────────────────── */
 .glass-card {
-  background: var(--theme-card-bg);
-  backdrop-filter: blur(var(--theme-glass-blur));
-  -webkit-backdrop-filter: blur(var(--theme-glass-blur));
-  border-radius: 16px;
-  border: 1px solid var(--theme-card-border);
-  box-shadow: var(--theme-card-shadow);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background: var(--glass-surface, var(--theme-card-bg));
+  backdrop-filter: saturate(190%) blur(var(--glass-blur, 24px));
+  -webkit-backdrop-filter: saturate(190%) blur(var(--glass-blur, 24px));
+  border-radius: 22px;
+  border: 1px solid var(--glass-border-subtle, var(--theme-card-border));
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.2s ease;
 }
 
 .glass-card:hover {
-  border-color: var(--theme-border-hover);
+  border-color: var(--glass-border, var(--theme-border-hover));
 }
 
 .glass-card-dark {
-  background: var(--theme-bg);
-  border-color: var(--theme-border);
+  background: var(--glass-surface-strong, var(--theme-bg));
+  border-color: var(--glass-border-subtle, var(--theme-border));
 }
 
-/* ─── KPI Cards (themed) ──────────────────────────────────────────────────── */
+/* ─── KPI Cards (Apple Liquid Glass) ────────────────────────────────────────── */
 .kpi-card {
-  background: var(--theme-card-bg);
-  backdrop-filter: blur(var(--theme-glass-blur));
-  -webkit-backdrop-filter: blur(var(--theme-glass-blur));
-  border-radius: 16px;
+  background: var(--glass-surface, var(--theme-card-bg));
+  backdrop-filter: saturate(190%) blur(var(--glass-blur, 24px));
+  -webkit-backdrop-filter: saturate(190%) blur(var(--glass-blur, 24px));
+  border-radius: 22px;
   padding: 20px;
-  border: 1px solid var(--theme-card-border);
-  box-shadow: var(--theme-card-shadow);
-  transition: all 0.2s ease;
+  border: 1px solid var(--glass-border-subtle, var(--theme-card-border));
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+  transition: all 0.25s ease;
 }
 
 .kpi-card:hover {
-  box-shadow: var(--theme-shadow-accent);
-  border-color: var(--theme-border-hover);
+  border-color: var(--glass-border, var(--theme-border-hover));
+  box-shadow: var(--glass-specular), var(--glass-shadow-float);
 }
 
 .kpi-card.dark {
-  background: var(--theme-bg);
-  border-color: var(--theme-border);
+  background: var(--glass-surface-strong, var(--theme-bg));
+  border-color: var(--glass-border-subtle, var(--theme-border));
+}
+
+/* ─── Apple iOS 26 / iPhone 17 Liquid Glass Utilities ─────────────────────────── */
+.liquid-glass {
+  background: var(--glass-surface, var(--theme-card-bg));
+  backdrop-filter: saturate(190%) blur(var(--glass-blur, 24px));
+  -webkit-backdrop-filter: saturate(190%) blur(var(--glass-blur, 24px));
+  border: 1px solid var(--glass-border-subtle, var(--theme-card-border));
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+}
+
+.liquid-glass-strong {
+  background: var(--glass-surface-strong, var(--theme-card-bg));
+  backdrop-filter: saturate(200%) blur(var(--glass-blur-strong, 32px));
+  -webkit-backdrop-filter: saturate(200%) blur(var(--glass-blur-strong, 32px));
+  border: 1px solid var(--glass-border, var(--theme-card-border));
+  box-shadow: var(--glass-specular), var(--glass-shadow-float);
+}
+
+.liquid-glass-dock {
+  background: var(--glass-surface-strong, var(--theme-card-bg));
+  backdrop-filter: saturate(210%) blur(34px);
+  -webkit-backdrop-filter: saturate(210%) blur(34px);
+  border: 1px solid var(--glass-border, var(--theme-card-border));
+  box-shadow: var(--glass-specular), var(--glass-shadow-float);
+  border-radius: 28px;
+}
+
+.liquid-glass-pill {
+  background: var(--glass-pill-bg, var(--glass-surface-subtle));
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  border: 1px solid var(--glass-border-subtle, var(--theme-border));
+  box-shadow: var(--glass-specular);
+  border-radius: 9999px;
 }
 
 /* ─── Themed Inputs ────────────────────────────────────────────────────────── */
@@ -234,13 +284,16 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   padding-bottom: 10px;
   padding-left: 14px;
   padding-right: 14px;
-  border-radius: 12px;
-  background: var(--theme-input-bg);
-  border: 1px solid var(--theme-input-border);
+  border-radius: 14px;
+  background: var(--glass-input-bg, var(--theme-input-bg));
+  backdrop-filter: saturate(160%) blur(12px);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  border: 1px solid var(--glass-border-subtle, var(--theme-input-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: var(--theme-input-text);
   font-size: 14px;
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 input[type="time"].themed-input {
@@ -498,6 +551,19 @@ input[type="time"].themed-input {
 @media (max-width: 767px) {
   .app-main-content {
     padding-top: calc(4rem + var(--app-safe-top, 0px)) !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card,
+  .kpi-card,
+  .liquid-glass,
+  .liquid-glass-strong,
+  .liquid-glass-dock,
+  .liquid-glass-pill {
+    background: var(--theme-card-bg) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

@@ -49,7 +49,8 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 backdrop-blur-md"
+            style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.26))' }}
           />
 
           {/* Modal Container */}
@@ -58,22 +59,32 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className={`relative w-full ${maxWidthClass} rounded-3xl border shadow-2xl flex flex-col overflow-hidden glass-card max-h-[85dvh] sm:max-h-[85vh] mt-auto sm:mt-0`}
-            style={{ 
-              background: theme.cardBg, 
-              borderColor: theme.border
+            className={`relative w-full ${maxWidthClass} rounded-[26px] flex flex-col overflow-hidden max-h-[85dvh] sm:max-h-[85vh] mt-auto sm:mt-0`}
+            style={{
+              background: 'var(--glass-surface-strong, var(--theme-card-bg))',
+              backdropFilter: 'saturate(200%) blur(32px)',
+              WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+              border: '1px solid var(--glass-border, var(--theme-border))',
+              boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
             }}
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-6 pb-4 shrink-0 border-b" style={{ borderColor: theme.border, background: theme.bg }}>
+            <div
+              className="flex items-center justify-between p-6 pb-4 shrink-0 border-b"
+              style={{ borderColor: 'var(--glass-border-subtle, var(--theme-border))' }}
+            >
               <div>
                 <h2 className="font-serif text-2xl font-bold" style={{ color: theme.textPrimary }}>{title}</h2>
                 {subtitle && <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>{subtitle}</p>}
               </div>
-              <button 
-                onClick={onClose} 
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-all hover:bg-black/10 dark:hover:bg-white/10 active:scale-95 shrink-0 ml-4"
-                style={{ color: theme.textSecondary, background: theme.inputBg }}
+              <button
+                onClick={onClose}
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-all hover:opacity-80 active:scale-95 shrink-0 ml-4 cursor-pointer"
+                style={{
+                  color: theme.textSecondary,
+                  background: 'var(--glass-pill-bg, var(--theme-input-bg))',
+                  border: '1px solid var(--glass-border-subtle, var(--theme-border))',
+                }}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -86,7 +97,13 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
 
             {/* Footer Fixo */}
             {footer && (
-              <div className="p-4 sm:p-6 border-t shrink-0 flex items-center justify-end gap-3" style={{ borderColor: theme.border, background: theme.bg }}>
+              <div
+                className="p-4 sm:p-6 border-t shrink-0 flex items-center justify-end gap-3"
+                style={{
+                  borderColor: 'var(--glass-border-subtle, var(--theme-border))',
+                  background: 'var(--glass-surface-subtle, transparent)',
+                }}
+              >
                 {footer}
               </div>
             )}

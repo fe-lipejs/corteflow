@@ -339,15 +339,24 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen flex overflow-x-hidden max-w-full" style={{ background: theme.bg }}>
+    <div
+      className="min-h-screen flex overflow-x-hidden max-w-full"
+      style={{
+        background: 'var(--glass-canvas-bg, var(--theme-bg))',
+        backgroundAttachment: 'fixed',
+      }}
+    >
       <DismissibleToaster />
 
       {/* Mobile Top Bar (respeita Safe Area da barra de status/bateria/relógio do iPhone e Android) */}
-      <div 
-        className="app-mobile-topbar md:hidden fixed top-0 left-0 right-0 backdrop-blur-xl z-40 flex items-center justify-between px-4"
+      <div
+        className="app-mobile-topbar md:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4"
         style={{
-          background: theme.sidebarBg,
-          borderBottom: `1px solid ${theme.border}`,
+          background: 'var(--glass-surface-strong, var(--theme-sidebar-bg))',
+          backdropFilter: 'saturate(210%) blur(28px)',
+          WebkitBackdropFilter: 'saturate(210%) blur(28px)',
+          borderBottom: '1px solid var(--glass-border-subtle, var(--theme-border))',
+          boxShadow: 'var(--glass-specular), 0 8px 24px -12px rgba(15, 23, 42, 0.08)',
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
           height: 'calc(4rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
@@ -382,23 +391,25 @@ export default function AppLayout() {
 
       {/* Mobile Backdrop Overlay */}
       {isMobileMenuOpen && (
-        <div 
+        <div
           className="md:hidden fixed inset-0 z-40 backdrop-blur-sm transition-opacity"
-          style={{ background: 'rgba(0,0,0,0.6)' }}
+          style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.26))' }}
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
       {/* Sidebar (Desktop fixed & Mobile Drawer) */}
-      <aside 
-        className={`flex flex-col fixed top-0 left-0 md:top-4 md:left-4 h-full md:h-[calc(100vh-32px)] z-50 md:z-50 transition-all duration-500 backdrop-blur-2xl md:rounded-3xl shadow-2xl ${
+      <aside
+        className={`flex flex-col fixed top-0 left-0 md:top-4 md:left-4 h-full md:h-[calc(100vh-32px)] z-50 md:z-50 transition-all duration-500 md:rounded-[28px] ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
-        style={{ 
-          width: '260px', 
-          background: `color-mix(in srgb, ${theme.sidebarBg} 95%, transparent)`, 
-          border: `1px solid ${theme.sidebarBorder}`,
-          boxShadow: `0 25px 50px -12px rgba(0,0,0,0.25)`
+        style={{
+          width: '260px',
+          background: 'var(--glass-surface-strong, var(--theme-sidebar-bg))',
+          backdropFilter: 'saturate(200%) blur(32px)',
+          WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+          border: '1px solid var(--glass-border, var(--theme-sidebar-border))',
+          boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
         }}
       >
         {/* Logo & Tenant Area - Clicável para voltar a /admin */}
@@ -477,6 +488,7 @@ export default function AppLayout() {
               style={({ isActive }) => ({
                 background: isActive ? theme.sidebarActiveItemBg : 'transparent',
                 color: isActive ? theme.sidebarActiveItemText : theme.textPrimary,
+                boxShadow: isActive ? 'inset 0 1px 0 rgba(255,255,255,0.24), 0 6px 18px -6px rgba(0,0,0,0.22)' : 'none',
               })}
             >
               <item.icon className="w-4 h-4 shrink-0" />
@@ -536,11 +548,16 @@ export default function AppLayout() {
           paddingTop: 'calc(4.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
-        <div className="p-4 md:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden flex-1 flex flex-col rounded-none md:rounded-3xl border border-transparent md:border-[color-mix(in_srgb,var(--theme-card-border)_50%,transparent)]"
-             style={{ 
-               background: `color-mix(in srgb, ${theme.cardBg} 40%, transparent)`, 
-               boxShadow: `0 8px 32px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.05)`
-             }}>
+        <div
+          className="p-4 md:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden flex-1 flex flex-col rounded-none md:rounded-[28px] border border-transparent"
+          style={{
+            background: 'var(--glass-surface-subtle, transparent)',
+            backdropFilter: 'saturate(170%) blur(18px)',
+            WebkitBackdropFilter: 'saturate(170%) blur(18px)',
+            borderColor: 'var(--glass-border-subtle, transparent)',
+            boxShadow: 'var(--glass-specular), var(--glass-shadow)',
+          }}
+        >
 
           {/* Banner Discreto, Compacto e Elegante de Assinatura */}
           {(() => {

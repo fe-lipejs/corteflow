@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Loader2,
   CreditCard,
@@ -406,30 +407,38 @@ export const StripeLivePaymentSection = forwardRef<
         </span>
       </p>
 
-      {/* ── MODAL PIX ULTRA-MINIMALISTA (SEM SCROLL) ── */}
-      {activePixModal && (
-        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div
-            onClick={handleCancelPixModal}
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-          />
-
-          <div
-            className="relative w-full max-w-md rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl border flex flex-col"
-            style={{
-              background: cardBackground,
-              borderColor: cardBorderColor,
-              color: textPrimary,
-            }}
-          >
-            {/* Cabeçalho Limpo: Logo + Nome do Salão + Pedido */}
+      {/* ── MODAL PIX ULTRA-MINIMALISTA VIA PORTAL (ACIMA DO DOCK E SEM CINZA) ── */}
+      {activePixModal &&
+        createPortal(
+          <div className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-none">
             <div
-              className="px-5 py-3.5 border-b flex items-center justify-between gap-3"
+              onClick={handleCancelPixModal}
+              className="absolute inset-0 backdrop-blur-md"
+              style={{ background: isDark ? "rgba(0, 0, 0, 0.68)" : "rgba(15, 23, 42, 0.28)" }}
+            />
+
+            <div
+              className="relative w-full max-w-md rounded-t-[30px] sm:rounded-[30px] overflow-hidden flex flex-col max-h-[92dvh]"
               style={{
-                borderColor: cardBorderColor,
-                background: isDark ? "rgba(255,255,255,0.02)" : "#FAFAFA",
+                background: isDark ? "rgba(20, 20, 24, 0.90)" : "rgba(255, 255, 255, 0.94)",
+                backdropFilter: "saturate(200%) blur(32px)",
+                WebkitBackdropFilter: "saturate(200%) blur(32px)",
+                border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.08)"}`,
+                boxShadow: isDark
+                  ? "inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 28px 64px -16px rgba(0, 0, 0, 0.75)"
+                  : "inset 0 1px 0 rgba(255, 255, 255, 1), 0 28px 64px -16px rgba(15, 23, 42, 0.22)",
+                color: textPrimary,
+                paddingBottom: "env(safe-area-inset-bottom, 0px)",
               }}
             >
+              {/* Cabeçalho Limpo Translúcido: Logo + Nome do Salão + Pedido */}
+              <div
+                className="px-5 py-3.5 border-b flex items-center justify-between gap-3 shrink-0"
+                style={{
+                  borderColor: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(15, 23, 42, 0.06)",
+                  background: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(248, 250, 252, 0.65)",
+                }}
+              >
               <div className="flex items-center gap-2.5 min-w-0">
                 {storeLogoUrl ? (
                   <img
@@ -470,15 +479,15 @@ export const StripeLivePaymentSection = forwardRef<
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
-              {/* Resumo do Serviço Escolhido + Valor */}
-              <div
-                className="rounded-xl border p-3 flex items-center justify-between gap-3"
-                style={{
-                  borderColor: cardBorderColor,
-                  background: isDark ? "rgba(255,255,255,0.02)" : "#F8FAFC",
-                }}
-              >
+              <div className="p-5 space-y-4 overflow-y-auto">
+                {/* Resumo do Serviço Escolhido + Valor */}
+                <div
+                  className="rounded-2xl border p-3.5 flex items-center justify-between gap-3"
+                  style={{
+                    borderColor: isDark ? "rgba(255,255,255,0.09)" : "rgba(15,23,42,0.07)",
+                    background: isDark ? "rgba(255,255,255,0.04)" : "rgba(248, 250, 252, 0.85)",
+                  }}
+                >
                 <div className="min-w-0">
                   <p className="text-sm font-bold truncate leading-tight" style={{ color: textPrimary }}>
                     {serviceName || "Serviço agendado"}
@@ -604,8 +613,9 @@ export const StripeLivePaymentSection = forwardRef<
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 });

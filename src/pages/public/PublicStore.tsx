@@ -1139,14 +1139,38 @@ export default function PublicStore() {
     }
   }, [storeName, settings]);
 
-  // Apple-inspired canvas background for Light mode (#F5F5F7), or exact theme.bg for Dark mode
-  const canvasBg = isDark ? theme.bg : "#F5F5F7";
-  const sidebarBackground = isDark ? theme.sidebarBg : "#FFFFFF";
-  const cardBackground = isDark ? (theme.cardBg || "#141414") : "#FFFFFF";
-  const cardBorderColor = isDark ? theme.cardBorder : "#E5E7EB";
+  // Apple iOS 26 / iPhone 17 Liquid Glass tokens (strictly respects theme + custom palette + accent)
+  const canvasBg = isDark
+    ? `radial-gradient(ellipse 90% 55% at 50% -10%, color-mix(in srgb, ${accent} 16%, transparent), transparent 62%), ${theme.bg}`
+    : `radial-gradient(ellipse 95% 55% at 50% -8%, color-mix(in srgb, ${accent} 7%, transparent), transparent 60%), radial-gradient(ellipse 65% 45% at 95% 45%, color-mix(in srgb, ${accent} 4%, transparent), transparent 60%), ${theme.bg || "#F6F7FB"}`;
+  const sidebarBackground = isDark
+    ? `color-mix(in srgb, ${theme.sidebarBg || "#141414"} 78%, transparent)`
+    : `color-mix(in srgb, ${theme.sidebarBg || "#FFFFFF"} 90%, transparent)`;
+  const cardBackground = isDark
+    ? `color-mix(in srgb, ${theme.cardBg || "#141414"} 70%, transparent)`
+    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 88%, transparent)`;
+  const cardBorderColor = isDark
+    ? "rgba(255, 255, 255, 0.13)"
+    : `color-mix(in srgb, ${theme.border || "#E2E8F0"} 65%, rgba(15, 23, 42, 0.06))`;
   const cardShadowStyle = isDark
-    ? "0 4px 20px rgba(0,0,0,0.4)"
-    : "0 2px 10px -2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.04)";
+    ? "inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px -12px rgba(0, 0, 0, 0.52)"
+    : "inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 10px 28px -12px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.035)";
+  const modalScrimBg = isDark ? "rgba(0, 0, 0, 0.66)" : "rgba(15, 23, 42, 0.24)";
+  const glassCardBackdrop: React.CSSProperties = {
+    backdropFilter: "saturate(185%) blur(22px)",
+    WebkitBackdropFilter: "saturate(185%) blur(22px)",
+  };
+  const glassSheetStyle: React.CSSProperties = {
+    background: isDark
+      ? `color-mix(in srgb, ${theme.cardBg || "#141418"} 88%, transparent)`
+      : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 94%, transparent)`,
+    backdropFilter: "saturate(200%) blur(32px)",
+    WebkitBackdropFilter: "saturate(200%) blur(32px)",
+    border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.08)"}`,
+    boxShadow: isDark
+      ? "inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 28px 64px -16px rgba(0, 0, 0, 0.72)"
+      : "inset 0 1px 0 rgba(255, 255, 255, 1), 0 24px 56px -16px rgba(15, 23, 42, 0.18)",
+  };
 
   const storeAddress = useMemo(() => {
     if (settings?.full_address && settings.full_address.trim()) return settings.full_address.trim();
@@ -2427,11 +2451,8 @@ export default function PublicStore() {
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                className="relative w-full max-w-sm overflow-hidden rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.3)] border backdrop-blur-3xl"
-                style={{
-                  background: `color-mix(in srgb, ${cardBackground} 95%, transparent)`,
-                  borderColor: cardBorderColor,
-                }}
+                className="relative w-full max-w-sm overflow-hidden rounded-[30px]"
+                style={glassSheetStyle}
               >
                 <div className="p-6">
                   <div className="flex justify-between items-center mb-5">
@@ -2501,7 +2522,8 @@ export default function PublicStore() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-0 bg-black/65 backdrop-blur-sm"
+                className="absolute inset-0 backdrop-blur-md"
+                style={{ background: modalScrimBg }}
                 onClick={() => setInspectingService(null)}
               />
 
@@ -2511,11 +2533,8 @@ export default function PublicStore() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: "100%", scale: 0.98 }}
                 transition={{ type: "spring", damping: 26, stiffness: 320 }}
-                className="relative w-full max-w-lg rounded-t-[32px] sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] sm:max-h-[85vh] border"
-                style={{
-                  background: cardBackground,
-                  borderColor: cardBorderColor,
-                }}
+                className="relative w-full max-w-lg rounded-t-[30px] sm:rounded-[30px] overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[85vh]"
+                style={glassSheetStyle}
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Mobile drag handle */}
@@ -2695,7 +2714,10 @@ export default function PublicStore() {
                 {/* Footer Buttons */}
                 <div
                   className="p-4 sm:p-5 border-t flex items-center gap-3 shrink-0"
-                  style={{ borderColor: cardBorderColor, background: isDark ? "rgba(255,255,255,0.02)" : "#FFFFFF" }}
+                  style={{
+                    borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)",
+                    background: isDark ? "rgba(255,255,255,0.03)" : "rgba(248, 250, 252, 0.55)",
+                  }}
                 >
                   <button
                     type="button"
@@ -2747,7 +2769,7 @@ export default function PublicStore() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
-              style={{ background: "rgba(0, 0, 0, 0.8)", backdropFilter: "blur(16px)" }}
+              style={{ background: modalScrimBg, backdropFilter: "blur(12px)" }}
               onClick={() => setShowMapModal(false)}
             >
               <motion.div
@@ -2756,11 +2778,8 @@ export default function PublicStore() {
                 exit={{ scale: 0.96, opacity: 0, y: 12 }}
                 transition={{ type: "spring", stiffness: 350, damping: 28 }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col border"
-                style={{
-                  background: cardBackground,
-                  borderColor: cardBorderColor,
-                }}
+                className="w-full max-w-3xl rounded-[28px] overflow-hidden flex flex-col"
+                style={glassSheetStyle}
               >
                 {/* Modal Header */}
                 <div
@@ -2935,7 +2954,7 @@ export default function PublicStore() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-50 flex items-end lg:hidden"
-              style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
+              style={{ background: modalScrimBg, backdropFilter: "blur(10px)" }}
               onClick={() => setShowInfoSheet(false)}
             >
               <motion.div
@@ -2946,8 +2965,7 @@ export default function PublicStore() {
                 onClick={(e) => e.stopPropagation()}
                 className="w-full rounded-t-[32px] overflow-hidden shadow-[0_-20px_50px_rgba(0,0,0,0.4)] backdrop-blur-3xl"
                 style={{
-                  background: `color-mix(in srgb, ${cardBackground} 95%, transparent)`,
-                  borderTop: `1px solid ${cardBorderColor}`,
+                  ...glassSheetStyle,
                   maxHeight: "85vh",
                   overflowY: "auto",
                 }}
@@ -3052,7 +3070,10 @@ export default function PublicStore() {
             style={{
               background: sidebarBackground,
               borderColor: cardBorderColor,
-              boxShadow: isDark ? "none" : "2px 0 12px rgba(0,0,0,0.03)",
+              ...glassCardBackdrop,
+              boxShadow: isDark
+                ? "inset -1px 0 0 rgba(255,255,255,0.06)"
+                : "inset -1px 0 0 rgba(255,255,255,0.85), 4px 0 24px -10px rgba(15,23,42,0.05)",
             }}
           >
             {/* Cover Banner */}
@@ -3190,16 +3211,19 @@ export default function PublicStore() {
                 );
               })()}
 
-              {/* ───────────────── MOBILE ONLY: TOP ACTIONS (PREMIUM) ───────────────── */}
+              {/* ───────────────── MOBILE ONLY: TOP ACTIONS (LIQUID GLASS) ───────────────── */}
               <div className="lg:hidden mt-5 w-full flex items-center justify-center gap-3">
                 <a
                   href={getTenantPortalUrl(slug || '', tenant?.isDemo)}
-                  className="flex items-center gap-2 py-2.5 px-5 rounded-2xl font-bold text-xs transition-all active:scale-95 border"
+                  className="flex items-center gap-2 py-2.5 px-5 rounded-full font-bold text-xs transition-all active:scale-95 border"
                   style={{
-                    background: isDark ? "rgba(255,255,255,0.05)" : "#FFFFFF",
-                    borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
+                    background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.72)",
+                    borderColor: cardBorderColor,
+                    ...glassCardBackdrop,
                     color: theme.textPrimary,
-                    boxShadow: "0 4px 14px rgba(0,0,0,0.03)"
+                    boxShadow: isDark
+                      ? "inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 18px -6px rgba(0,0,0,0.45)"
+                      : "inset 0 1px 0 rgba(255,255,255,0.92), 0 6px 18px -6px rgba(15,23,42,0.08)",
                   }}
                 >
                   <Calendar className="w-3.5 h-3.5" style={{ color: accent }} />
@@ -3208,12 +3232,15 @@ export default function PublicStore() {
                 <button
                   type="button"
                   onClick={() => setShowInfoModal(true)}
-                  className="flex items-center gap-1.5 py-2.5 cursor-pointer px-4 rounded-2xl font-bold text-xs transition-all active:scale-95 border"
+                  className="flex items-center gap-1.5 py-2.5 cursor-pointer px-4 rounded-full font-bold text-xs transition-all active:scale-95 border"
                   style={{
-                    background: isDark ? "rgba(255,255,255,0.05)" : "#FFFFFF",
-                    borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
+                    background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.72)",
+                    borderColor: cardBorderColor,
+                    ...glassCardBackdrop,
                     color: theme.textPrimary,
-                    boxShadow: "0 4px 14px rgba(0,0,0,0.03)"
+                    boxShadow: isDark
+                      ? "inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 18px -6px rgba(0,0,0,0.45)"
+                      : "inset 0 1px 0 rgba(255,255,255,0.92), 0 6px 18px -6px rgba(15,23,42,0.08)",
                   }}
                 >
                   <Plus className="w-4 h-4" style={{ color: accent }} />
@@ -3231,11 +3258,15 @@ export default function PublicStore() {
                       href={`https://instagram.com/${storeInsta}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border transition-all cursor-pointer font-bold text-xs shadow-sm"
+                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-full border transition-all cursor-pointer font-bold text-xs"
                       style={{
-                        background: isDark ? "rgba(255,255,255,0.04)" : "#FFFFFF",
+                        background: isDark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.70)",
                         borderColor: cardBorderColor,
+                        ...glassCardBackdrop,
                         color: theme.textPrimary,
+                        boxShadow: isDark
+                          ? "inset 0 1px 0 rgba(255,255,255,0.10)"
+                          : "inset 0 1px 0 rgba(255,255,255,0.9), 0 4px 12px -4px rgba(15,23,42,0.06)",
                       }}
                     >
                       <InstagramIcon style={{ color: accent }} />
@@ -3249,11 +3280,15 @@ export default function PublicStore() {
                       href={`https://wa.me/${onlyDigits(storePhone)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border transition-all cursor-pointer font-bold text-xs shadow-sm"
+                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-full border transition-all cursor-pointer font-bold text-xs"
                       style={{
-                        background: isDark ? "rgba(255,255,255,0.04)" : "#FFFFFF",
+                        background: isDark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.70)",
                         borderColor: cardBorderColor,
+                        ...glassCardBackdrop,
                         color: theme.textPrimary,
+                        boxShadow: isDark
+                          ? "inset 0 1px 0 rgba(255,255,255,0.10)"
+                          : "inset 0 1px 0 rgba(255,255,255,0.9), 0 4px 12px -4px rgba(15,23,42,0.06)",
                       }}
                     >
                       <WhatsAppIcon style={{ color: accent }} />
@@ -3265,10 +3300,12 @@ export default function PublicStore() {
 
               {/* Info Group */}
               <div
-                className="hidden lg:flex w-full mt-6 flex-col rounded-2xl overflow-hidden border shadow-sm text-left"
+                className="hidden lg:flex w-full mt-6 flex-col rounded-[22px] overflow-hidden border text-left"
                 style={{
-                  background: isDark ? "rgba(255,255,255,0.03)" : "#FFFFFF",
+                  background: isDark ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.68)",
                   borderColor: cardBorderColor,
+                  ...glassCardBackdrop,
+                  boxShadow: cardShadowStyle,
                 }}
               >
                 {hasLocationInfo && (
@@ -3339,14 +3376,20 @@ export default function PublicStore() {
               background: canvasBg,
             }}
           >
-            {/* Step Progress Top Bar */}
+            {/* Step Progress Top Bar (Liquid Glass) */}
             {step < 5 && (
               <div
-                className="border-b sticky top-0 z-20 backdrop-blur-xl transition-colors"
+                className="border-b sticky top-0 z-20 transition-colors"
                 style={{
                   borderColor: cardBorderColor,
-                  background: isDark ? `${theme.bg}ee` : "rgba(255, 255, 255, 0.95)",
-                  boxShadow: isDark ? "none" : "0 1px 4px rgba(0,0,0,0.03)",
+                  background: isDark
+                    ? `color-mix(in srgb, ${theme.bg} 80%, transparent)`
+                    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 88%, transparent)`,
+                  backdropFilter: "saturate(190%) blur(26px)",
+                  WebkitBackdropFilter: "saturate(190%) blur(26px)",
+                  boxShadow: isDark
+                    ? "inset 0 -1px 0 rgba(255,255,255,0.06), 0 8px 24px -12px rgba(0,0,0,0.5)"
+                    : "inset 0 1px 0 rgba(255,255,255,1), 0 6px 20px -12px rgba(15,23,42,0.07)",
                 }}
               >
                 <StepIndicator step={step} accent={accent} theme={theme} isDark={isDark} />
@@ -3357,7 +3400,14 @@ export default function PublicStore() {
             {((step > 1 && step < 5) || (step === 1 && bookingMode === 'home' && !isHomeLocationValidated)) && (
               <div
                 className="flex items-center gap-3 px-5 lg:px-10 py-3.5 border-b"
-                style={{ borderColor: cardBorderColor, background: isDark ? "transparent" : "#FFFFFF" }}
+                style={{
+                  borderColor: cardBorderColor,
+                  background: isDark
+                    ? "rgba(255,255,255,0.02)"
+                    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 65%, transparent)`,
+                  backdropFilter: "saturate(170%) blur(18px)",
+                  WebkitBackdropFilter: "saturate(170%) blur(18px)",
+                }}
               >
                 <motion.button
                   whileHover={{ scale: 1.05 }}
@@ -3591,6 +3641,7 @@ export default function PublicStore() {
                             style={{
                               borderColor: cardBorderColor,
                               background: cardBackground,
+                              ...glassCardBackdrop,
                               boxShadow: cardShadowStyle,
                             }}
                           >
@@ -3758,10 +3809,11 @@ export default function PublicStore() {
                                     onClick={() => {
                                       setInspectingService(s);
                                     }}
-                                    className="group relative text-left rounded-3xl overflow-hidden border transition-all duration-200 flex flex-col cursor-pointer"
+                                    className="group relative text-left rounded-[26px] overflow-hidden border transition-all duration-200 flex flex-col cursor-pointer"
                                     style={{
                                       borderColor: cardBorderColor,
                                       background: cardBackground,
+                                      ...glassCardBackdrop,
                                       boxShadow: cardShadowStyle,
                                     }}
                                   >
@@ -3947,10 +3999,11 @@ export default function PublicStore() {
                                 setSelectedPro("any");
                                 setStep(3);
                               }}
-                              className="group relative rounded-[24px] border-2 p-4 flex items-center text-left transition-all cursor-pointer"
+                              className="group relative rounded-[26px] border-2 p-4 flex items-center text-left transition-all cursor-pointer"
                               style={{
                                 borderColor: `${accent}60`,
-                                background: isDark ? `${accent}0c` : `${accent}08`,
+                                background: isDark ? `${accent}14` : `${accent}10`,
+                                ...glassCardBackdrop,
                                 boxShadow: cardShadowStyle,
                               }}
                             >
@@ -3995,10 +4048,11 @@ export default function PublicStore() {
                                 setSelectedPro(p);
                                 setStep(3);
                               }}
-                              className="group relative rounded-[24px] border p-4 flex items-center text-left transition-all cursor-pointer"
+                              className="group relative rounded-[26px] border p-4 flex items-center text-left transition-all cursor-pointer"
                               style={{
                                 borderColor: cardBorderColor,
                                 background: cardBackground,
+                                ...glassCardBackdrop,
                                 boxShadow: cardShadowStyle,
                               }}
                             >
@@ -4050,10 +4104,11 @@ export default function PublicStore() {
                                 setSelectedPro("any");
                                 setStep(3);
                               }}
-                              className="group relative rounded-3xl border-2 p-5 sm:p-6 flex flex-col items-center justify-center text-center transition-all cursor-pointer"
+                              className="group relative rounded-[26px] border-2 p-5 sm:p-6 flex flex-col items-center justify-center text-center transition-all cursor-pointer"
                               style={{
                                 borderColor: `${accent}60`,
-                                background: isDark ? `${accent}0c` : `${accent}08`,
+                                background: isDark ? `${accent}14` : `${accent}10`,
+                                ...glassCardBackdrop,
                                 boxShadow: cardShadowStyle,
                               }}
                             >
@@ -4091,10 +4146,11 @@ export default function PublicStore() {
                                 setSelectedPro(p);
                                 setStep(3);
                               }}
-                              className="group relative rounded-3xl border p-5 sm:p-6 flex flex-col items-center text-center transition-all cursor-pointer"
+                              className="group relative rounded-[26px] border p-5 sm:p-6 flex flex-col items-center text-center transition-all cursor-pointer"
                               style={{
                                 borderColor: cardBorderColor,
                                 background: cardBackground,
+                                ...glassCardBackdrop,
                                 boxShadow: cardShadowStyle,
                               }}
                             >
@@ -4193,9 +4249,10 @@ export default function PublicStore() {
                                 background: isSel
                                   ? theme.btnPrimaryBg || accent
                                   : cardBackground,
+                                ...(!isSel ? glassCardBackdrop : {}),
                                 color: isSel ? theme.btnPrimaryText : theme.textPrimary,
                                 boxShadow: isSel
-                                  ? `0 4px 16px ${accent}40`
+                                  ? `inset 0 1px 0 rgba(255,255,255,0.28), 0 6px 18px ${accent}45`
                                   : cardShadowStyle,
                               }}
                             >
@@ -4238,6 +4295,7 @@ export default function PublicStore() {
                             style={{
                               borderColor: cardBorderColor,
                               background: cardBackground,
+                              ...glassCardBackdrop,
                               color: accent,
                               boxShadow: cardShadowStyle,
                             }}
@@ -4352,12 +4410,13 @@ export default function PublicStore() {
                     <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 sm:gap-8 items-start">
                       {/* Coluna Principal */}
                       <div className="space-y-6 sm:space-y-7">
-                        {/* 1. Card: Seu Agendamento (Limpo, sem caixas dentro de caixas) */}
+                        {/* 1. Card: Seu Agendamento (Liquid Glass) */}
                         <div
-                          className="rounded-3xl p-5 sm:p-7 border"
+                          className="rounded-[28px] p-5 sm:p-7 border"
                           style={{
                             background: cardBackground,
                             borderColor: cardBorderColor,
+                            ...glassCardBackdrop,
                             boxShadow: cardShadowStyle,
                           }}
                         >
@@ -4546,13 +4605,14 @@ export default function PublicStore() {
                           )}
                         </div>
 
-                        {/* 2. Card: Seus Dados (Enxuto e com Respiro) */}
+                        {/* 2. Card: Seus Dados (Liquid Glass) */}
                         <div
                           ref={inputsRef}
-                          className="p-5 sm:p-7 rounded-3xl border"
+                          className="p-5 sm:p-7 rounded-[28px] border"
                           style={{
                             background: cardBackground,
                             borderColor: cardBorderColor,
+                            ...glassCardBackdrop,
                             boxShadow: cardShadowStyle,
                           }}
                         >
@@ -4730,12 +4790,13 @@ export default function PublicStore() {
                           </div>
                         </div>
 
-                        {/* 3. Card: Pagamento (Sereno e Direto ao Ponto) */}
+                        {/* 3. Card: Pagamento (Liquid Glass) */}
                         <div
-                          className="p-5 sm:p-7 rounded-3xl border space-y-5"
+                          className="p-5 sm:p-7 rounded-[28px] border space-y-5"
                           style={{
                             background: cardBackground,
                             borderColor: cardBorderColor,
+                            ...glassCardBackdrop,
                             boxShadow: cardShadowStyle,
                           }}
                         >
@@ -4900,10 +4961,11 @@ export default function PublicStore() {
                       {/* Coluna Lateral Fixa Apenas no Desktop (evita duplicação visual no celular) */}
                       <div className="hidden lg:block w-full">
                         <div
-                          className="lg:sticky lg:top-24 rounded-3xl border p-6 space-y-5"
+                          className="lg:sticky lg:top-24 rounded-[28px] border p-6 space-y-5"
                           style={{
                             background: cardBackground,
                             borderColor: cardBorderColor,
+                            ...glassCardBackdrop,
                             boxShadow: cardShadowStyle,
                           }}
                         >
@@ -5090,12 +5152,13 @@ export default function PublicStore() {
                       e finalizar seu agendamento.
                     </p>
 
-                    {/* Clean Minimalist Summary Card */}
+                    {/* Clean Liquid Glass Summary Card */}
                     <div
-                      className="w-full rounded-2xl border px-4 py-3.5 mb-4 text-left"
+                      className="w-full rounded-[24px] border px-4 py-3.5 mb-4 text-left"
                       style={{
                         borderColor: cardBorderColor,
                         background: cardBackground,
+                        ...glassCardBackdrop,
                         boxShadow: cardShadowStyle,
                       }}
                     >
@@ -5248,17 +5311,25 @@ export default function PublicStore() {
               )}
             </div>
 
-            {/* ── MOBILE FIXED BOTTOM BAR (Step 4) ── */}
+            {/* ── MOBILE FLOATING IPHONE 17 LIQUID GLASS DOCK (Step 4) ── */}
             {step === 4 && (
               <div
-                className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-xl"
+                className="lg:hidden fixed inset-x-3 z-40 rounded-[28px] px-4 py-3"
                 style={{
-                  background: isDark ? `${theme.sidebarBg}f5` : "rgba(255,255,255,0.96)",
-                  borderColor: cardBorderColor,
+                  bottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
+                  background: isDark
+                    ? `color-mix(in srgb, ${theme.sidebarBg || "#141418"} 82%, transparent)`
+                    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 90%, transparent)`,
+                  backdropFilter: "saturate(200%) blur(28px)",
+                  WebkitBackdropFilter: "saturate(200%) blur(28px)",
+                  border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(15, 23, 42, 0.08)"}`,
+                  boxShadow: isDark
+                    ? "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 20px 44px -10px rgba(0, 0, 0, 0.65)"
+                    : "inset 0 1px 0 rgba(255, 255, 255, 1), 0 18px 40px -10px rgba(15, 23, 42, 0.14)",
                 }}
               >
-                <div className="max-w-xl mx-auto space-y-2">
-                  <div className="flex items-center justify-between gap-2 px-0.5">
+                <div className="max-w-xl mx-auto space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 px-1">
                     <div className="flex items-baseline gap-1.5 min-w-0">
                       <span className="text-[11px] font-semibold" style={{ color: theme.textSecondary }}>
                         {paymentScope === "local" ? "Pagar no salão:" : "Pagar agora:"}
@@ -5280,10 +5351,11 @@ export default function PublicStore() {
                     whileTap={{ scale: 0.98 }}
                     onClick={handleConfirm}
                     disabled={isProcessing}
-                    className="w-full h-12 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg disabled:opacity-60"
+                    className="w-full h-12 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg disabled:opacity-60"
                     style={{
                       background: theme.btnPrimaryBg || accent,
                       color: theme.btnPrimaryText,
+                      boxShadow: `inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 24px -6px ${accent}55`,
                     }}
                   >
                     {isProcessing ? (
@@ -5340,21 +5412,19 @@ export default function PublicStore() {
                 setShowAddServicePicker(false);
                 setAddServiceFeedback(null);
               }}
-              className="absolute inset-0 bg-black/55 backdrop-blur-sm touch-none"
+              className="absolute inset-0 backdrop-blur-md touch-none"
+              style={{ background: modalScrimBg }}
             />
 
-            {/* Bottom Sheet no Celular / Modal Centralizado no Desktop */}
+            {/* Bottom Sheet no Celular / Modal Centralizado no Desktop (Liquid Glass) */}
             <motion.div
               initial={{ opacity: 0, y: 40, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.98 }}
               transition={{ type: "spring", damping: 28, stiffness: 320 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full sm:max-w-lg rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[84dvh] sm:max-h-[80vh]"
-              style={{
-                background: cardBackground,
-                border: `1px solid ${cardBorderColor}`,
-              }}
+              className="relative w-full sm:max-w-lg rounded-t-[30px] sm:rounded-[30px] overflow-hidden flex flex-col max-h-[84dvh] sm:max-h-[80vh]"
+              style={glassSheetStyle}
             >
               {/* Alça superior no mobile */}
               <div
@@ -5559,8 +5629,8 @@ export default function PublicStore() {
               <div
                 className="px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t flex items-center justify-between gap-4 shrink-0"
                 style={{
-                  borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9",
-                  background: cardBackground,
+                  borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)",
+                  background: isDark ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.45)",
                 }}
               >
                 <div className="min-w-0">
@@ -5602,7 +5672,8 @@ export default function PublicStore() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowInfoModal(false)}
-              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+              className="absolute inset-0 backdrop-blur-md"
+              style={{ background: modalScrimBg }}
             />
             {/* Modal */}
             <motion.div
@@ -5610,11 +5681,8 @@ export default function PublicStore() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-md rounded-t-[32px] sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
-              style={{
-                background: cardBackground,
-                border: `1px solid ${cardBorderColor}`,
-              }}
+              className="relative w-full max-w-md rounded-t-[30px] sm:rounded-[30px] overflow-hidden flex flex-col max-h-[85vh]"
+              style={glassSheetStyle}
             >
               {/* Drag handle line */}
               <div className="w-12 h-1.5 rounded-full bg-black/10 mx-auto mt-4 sm:hidden" style={{ background: isDark ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.1)" }} />

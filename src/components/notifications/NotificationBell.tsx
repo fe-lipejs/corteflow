@@ -173,8 +173,14 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
               : align === 'left'
               ? 'left-0 mt-2'
               : 'right-0 mt-2'
-          } w-80 sm:w-96 rounded-2xl shadow-2xl overflow-hidden z-[100] border`}
-          style={{ background: theme.bg, borderColor: theme.border }}
+          } w-80 sm:w-96 rounded-[24px] overflow-hidden z-[100]`}
+          style={{
+            background: 'var(--glass-surface-strong, var(--theme-bg))',
+            backdropFilter: 'saturate(200%) blur(32px)',
+            WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+            border: '1px solid var(--glass-border, var(--theme-border))',
+            boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
+          }}
         >
           <div
             className="px-4 py-3 border-b flex justify-between items-center"

@@ -246,12 +246,18 @@ export default function EditBookingModal({
   };
 
   return createPortal(
-    <div className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 bg-black/55 backdrop-blur-[2px]">
+    <div
+      className="fixed inset-x-0 top-16 bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 backdrop-blur-md"
+      style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.24))' }}
+    >
       <div
-        className="relative w-full max-w-lg md:rounded-3xl rounded-t-[28px] border shadow-2xl flex flex-col h-full max-h-full md:h-auto md:max-h-[90dvh] overflow-hidden"
+        className="relative w-full max-w-lg md:rounded-[28px] rounded-t-[28px] flex flex-col h-full max-h-full md:h-auto md:max-h-[90dvh] overflow-hidden"
         style={{
-          background: 'var(--theme-card-bg)',
-          borderColor: 'var(--theme-border)',
+          background: 'var(--glass-surface-strong, var(--theme-card-bg))',
+          backdropFilter: 'saturate(200%) blur(32px)',
+          WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+          border: '1px solid var(--glass-border, var(--theme-border))',
+          boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
@@ -261,7 +267,10 @@ export default function EditBookingModal({
         </div>
 
         {/* Header */}
-        <div className="px-6 py-4 sm:p-6 sm:pb-4 shrink-0 border-b" style={{ borderColor: 'var(--theme-border)' }}>
+        <div
+          className="px-6 py-4 sm:p-6 sm:pb-4 shrink-0 border-b"
+          style={{ borderColor: 'var(--glass-border-subtle, var(--theme-border))' }}
+        >
           <div className="flex justify-between items-start">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider opacity-60" style={{ color: 'var(--theme-text-secondary)' }}>
@@ -573,7 +582,13 @@ export default function EditBookingModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 px-6 border-t flex items-center justify-between gap-3 shrink-0" style={{ borderColor: 'var(--theme-border)' }}>
+        <div
+          className="p-4 px-6 border-t flex items-center justify-between gap-3 shrink-0"
+          style={{
+            borderColor: 'var(--glass-border-subtle, var(--theme-border))',
+            background: 'var(--glass-surface-subtle, transparent)',
+          }}
+        >
           <button
             type="button"
             onClick={onClose}
