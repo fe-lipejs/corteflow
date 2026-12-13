@@ -7,21 +7,21 @@
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 
-  <!-- Primary Meta Tags -->
-  <title>Raffros | Agendamento e Gestão para Barbearias e Salões</title>
-  <meta name="title" content="Raffros | Agendamento e Gestão para Barbearias e Salões">
-  <meta name="description" content="Seus clientes agendam online, enquanto você cuida do negócio. Agenda, equipe, serviços, clientes e financeiro em um só lugar.">
-  <meta name="keywords" content="sistema para barbearia, software salão de beleza, agendamento online, sistema de agendamento, gestão para barbeiros, aplicativo de salão, raffros">
+  <!-- Primary Meta Tags (falando diretamente com donas de salão, manicures, nail e lash designers) -->
+  <title>RAFFROS | Seu salão agendando sozinho no Pix — 7 dias grátis</title>
+  <meta name="title" content="RAFFROS | Seu salão agendando sozinho no Pix — 7 dias grátis">
+  <meta name="description" content="Página de agendamento com a logo e as cores do seu salão. Sua cliente escolhe o serviço e o horário e paga no Pix via Mercado Pago, sem robô de digite 1. 7 dias grátis, planos a partir de R$ 17,90/mês.">
+  <meta name="keywords" content="agendamento online salão de beleza, agenda para manicure, sistema nail designer, lash designer agendamento, sinal pix mercado pago salão, raffros">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://raffros.com/">
 
   <!-- PWA & Mobile Web App Meta Tags -->
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0B1020" />
+  <meta name="theme-color" content="#121215" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Raffros" />
+  <meta name="apple-mobile-web-app-title" content="RAFFROS" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="512x512" href="/icons/icon-512.png" />
@@ -36,37 +36,73 @@
     });
   </script>
 
-  <!-- Open Graph / Facebook / WhatsApp -->
+  <!-- Open Graph / Facebook / Instagram / WhatsApp -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://raffros.com/">
-  <meta property="og:title" content="Raffros | Agendamento e Gestão para Barbearias e Salões">
-  <meta property="og:description" content="Seus clientes agendam online, enquanto você cuida do negócio. Agenda, equipe, serviços, clientes e financeiro em um só lugar.">
-  <meta property="og:image" content="https://agendenow.netlify.app/images/RaffrosLogo.png">
+  <meta property="og:title" content="RAFFROS | Seu salão agendando sozinho, mesmo enquanto você atende">
+  <meta property="og:description" content="Montamos a prévia grátis com as cores do seu salão para você testar 7 dias. Agendamento online, Pix com Mercado Pago e painel de faturamento a partir de R$ 17,90/mês.">
+  <meta property="og:image" content="https://raffros.com/images/mockups/iphone-booking-2.jpeg">
 
   <!-- Twitter -->
   <meta property="twitter:card" content="summary_large_image">
   <meta property="twitter:url" content="https://raffros.com/">
-  <meta property="twitter:title" content="Raffros | Agendamento e Gestão para Barbearias e Salões">
-  <meta property="twitter:description" content="Seus clientes agendam online, enquanto você cuida do negócio. Agenda, equipe, serviços, clientes e financeiro em um só lugar.">
-  <meta property="twitter:image" content="https://agendenow.netlify.app/images/RaffrosLogo.png">
+  <meta property="twitter:title" content="RAFFROS | Seu salão agendando sozinho, mesmo enquanto você atende">
+  <meta property="twitter:description" content="Prévia grátis com a logo e as cores do seu salão. 7 dias grátis, planos a partir de R$ 17,90/mês e Pix via Mercado Pago.">
+  <meta property="twitter:image" content="https://raffros.com/images/mockups/iphone-booking-2.jpeg">
 
-  <!-- Schema.org / JSON-LD for Local Business & Software Application -->
+  <!-- Schema.org / JSON-LD -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Raffros",
+    "name": "RAFFROS",
     "operatingSystem": "Web",
     "applicationCategory": "BusinessApplication",
     "offers": {
       "@type": "Offer",
-      "price": "27.00",
+      "price": "17.90",
       "priceCurrency": "BRL"
     },
-    "description": "Seus clientes agendam online, enquanto você cuida do negócio. Agenda, equipe, serviços, clientes e financeiro em um só lugar.",
+    "description": "Página de agendamento online com a logo e as cores do salão, pagamento no Pix via Mercado Pago e painel de agenda e faturamento para salões, manicures, nail designers e lash designers.",
     "url": "https://raffros.com/"
   }
   </script>
+
+  <!--
+    ========================================================================
+    META PIXEL (Facebook / Instagram Ads) — PONTOS DE EVENTO JÁ CONFIGURADOS
+    Para ativar: descomente o bloco abaixo e troque SEU_META_PIXEL_ID.
+    Os eventos PageView, ViewContent, InitiateCheckout, Lead e CompleteRegistration
+    já são disparados automaticamente em src/lib/marketingEvents.ts.
+    ========================================================================
+    <script>
+      !function(f,b,e,v,n,t,s)
+      {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+      if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+      n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];
+      s.parentNode.insertBefore(t,s)}(window, document,'script',
+      'https://connect.facebook.net/en_US/fbevents.js');
+      fbq('init', 'SEU_META_PIXEL_ID');
+    </script>
+  -->
+
+  <!--
+    ========================================================================
+    GOOGLE ANALYTICS 4 (GA4) — PONTOS DE EVENTO JÁ CONFIGURADOS
+    Para ativar: descomente o bloco abaixo e troque G-SEU_GA4_ID.
+    Os eventos view_item, begin_checkout, generate_lead e contact
+    já são disparados automaticamente em src/lib/marketingEvents.ts.
+    ========================================================================
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-SEU_GA4_ID"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-SEU_GA4_ID');
+    </script>
+  -->
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -81,5 +117,3 @@
 </body>
 
 </html>
-
-

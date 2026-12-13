@@ -1,7 +1,6 @@
 // Service Worker para PWA do Raffros
-const CACHE_NAME = 'raffros-pwa-v2';
+const CACHE_NAME = 'raffros-pwa-v3';
 const STATIC_ASSETS = [
-  '/',
   '/manifest.json',
   '/favicon.svg',
   '/icons/icon-192.png',
@@ -63,9 +62,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Não cacheia requisições do Supabase, Stripe, API externa ou métodos que não sejam GET
+  // Não cacheia requisições de dev local (Vite/HMR), Supabase, Stripe, API externa ou métodos que não sejam GET
   if (
     event.request.method !== 'GET' ||
+    self.location.hostname === 'localhost' ||
+    self.location.hostname === '127.0.0.1' ||
+    reqUrl.includes('/src/') ||
+    reqUrl.includes('/@vite') ||
+    reqUrl.includes('/@fs') ||
+    reqUrl.includes('node_modules') ||
     reqUrl.includes('supabase.co') ||
     reqUrl.includes('/sb/') ||
     reqUrl.includes('stripe.com') ||

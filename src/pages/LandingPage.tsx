@@ -1,24 +1,27 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
   Check,
-  CheckCircle2,
   ChevronDown,
   Globe2,
-  MapPin,
-  Menu,
-  Scissors,
+  MessageCircle,
+  Play,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react";
-import { trackEvent } from '../lib/analytics';
 import { usePageTracking } from '../hooks/usePageTracking';
 import { useAttentionTracker } from '../hooks/useAttentionTracker';
+import { PreviewLeadModal } from '../components/landing/PreviewLeadModal';
+import {
+  RAFFROS_ADS_WHATSAPP,
+  RAFFROS_ADS_WHATSAPP_DISPLAY,
+  trackLandingView,
+  trackPreviewFormStart,
+  trackPreviewWhatsAppClick,
+} from '../lib/marketingEvents';
 
 /* =========================================================
    RAFFROS — LANDING PAGE
@@ -26,7 +29,6 @@ import { useAttentionTracker } from '../hooks/useAttentionTracker';
    Apple × Nothing × Raffros
    ========================================================= */
 
-const ACCENT = "#FF1E8A";
 const M = {
   booking: "/images/mockups/iphone-booking.png",
   booking2: "/images/mockups/iphone-booking-2.jpeg",
@@ -65,63 +67,53 @@ type FAQItem = {
 
 const faqs: FAQItem[] = [
   {
-    question: "Tem mesmo 7 dias grátis, sem cartão?",
+    question: "Preciso baixar aplicativo?",
     answer:
-      "Tem. Você começa hoje, testa com seus clientes reais, vê funcionar na prática. Se não servir, cancela e não paga nada. Mas quem testou não voltou para o WhatsApp.",
+      "Não. Funciona direto no navegador do celular ou computador, sem ocupar memória.",
   },
   {
-    question: "Minhas clientes agendam sozinhas de verdade?",
+    question: "Minha cliente precisa criar conta?",
     answer:
-      "De verdade. Você recebe uma página própria para colocar no Instagram, WhatsApp, Google ou onde quiser. A cliente escolhe o serviço (manicure, escova, coloração...), a profissional, o dia e o horário — sem mandar mensagem pra você.",
+      "Não. Ela escolhe o serviço e o horário, coloca o nome e o WhatsApp e pronto — sem senha e sem baixar app.",
   },
   {
-    question: "E se minhas clientes estiverem acostumadas com o WhatsApp?",
+    question: "Serve para quem atende sozinha?",
     answer:
-      "Melhor ainda. Você compartilha o link da sua página por lá. A cliente clica, agenda em 30 segundos e você não precisa largar o pincel nem a escova pra responder. Elas acostumam rápido quando é fácil.",
+      "Sim! É perfeita para quem trabalha sozinha (manicure, nail, lash, sobrancelhas ou salão) e também acompanha se você montar equipe.",
   },
   {
-    question: "Consigo ver o dinheiro entrando?",
+    question: "Quanto tempo leva para montar minha página?",
     answer:
-      "Sim. Faturamento, ocupação, desempenho por profissional — tudo em uma tela. Você para de adivinhar como o mês foi e começa a tomar decisões com dado real.",
+      "Você pede em menos de 1 minuto e a nossa equipe monta a prévia com a sua logo e suas cores e envia direto no seu WhatsApp.",
+  },
+  {
+    question: "Como recebo o Pix (Mercado Pago)?",
+    answer:
+      "Você conecta seu Mercado Pago no painel e o dinheiro do sinal ou pagamento vai direto para a sua conta.",
+  },
+  {
+    question: "Tem fidelidade ou multa para cancelar?",
+    answer:
+      "Nenhuma. São 7 dias grátis sem cartão e, se continuar depois (a partir de R$ 17,90/mês), cancela quando quiser.",
+  },
+  {
+    question: "E se eu não souber mexer com tecnologia?",
+    answer:
+      "A RAFFROS foi feita para ser bem simples no celular, e a nossa equipe te ajuda no passo a passo.",
+  },
+  {
+    question: "O suporte é mesmo 24 horas?",
+    answer:
+      "Sim! Suporte 24 horas para tirar dúvidas e te ajudar no que precisar.",
   },
 ];
 
-const plans = [
-  {
-    name: "Solo",
-    price: "27",
-    description: "Para quem está começando.",
-    features: [
-      "Agendamento online",
-      "Agenda profissional",
-      "Clientes",
-      "Serviços",
-    ],
-  },
-  {
-    name: "Studio",
-    price: "49,90",
-    description: "Para negócios com equipe.",
-    featured: true,
-    features: [
-      "Tudo do Solo",
-      "Profissionais",
-      "Permissões de acesso",
-      "Gestão completa",
-    ],
-  },
-  {
-    name: "Business",
-    price: "89,90",
-    description: "Para operações maiores.",
-    features: [
-      "Tudo do Studio",
-      "Financeiro",
-      "Mais controle",
-      "Estrutura avançada",
-    ],
-  },
-];
+// [INSERIR PROVA REAL]: Quando o vídeo demonstrativo de 39 segundos estiver pronto,
+// salve o arquivo em public/videos/demo-39s.mp4 e defina DEMO_VIDEO_URL = "/videos/demo-39s.mp4".
+const DEMO_VIDEO_URL: string | null = null;
+
+// [INSERIR PROVA REAL]: Adicione aqui depoimentos reais com nome, foto e @ do salão quando disponíveis.
+// Nenhum depoimento ou número fictício é exibido sem confirmação real.
 
 /* =========================================================
    HELPERS
@@ -283,8 +275,8 @@ function BookingPhone({ imageSrc = M.booking }: { imageSrc?: string } = {}) {
           <Check size={12} />
         </span>
         <span>
-          <strong>Horário reservado</strong>
-          <small>Agendamento confirmado</small>
+          <strong>Novo agendamento</strong>
+          <small>Confirmado no Pix · agora</small>
         </span>
       </motion.div>
       {/* 
@@ -300,39 +292,6 @@ function BookingPhone({ imageSrc = M.booking }: { imageSrc?: string } = {}) {
         <small>PRÓXIMO HORÁRIO</small>
         <strong>Hoje · 16:30</strong>
       </motion.div> */}
-    </div>
-  );
-}
-
-/* =========================================================
-   MOCKUP — DASHBOARD
-   ========================================================= */
-
-function DashboardMockup() {
-  return (
-    <div className="rf-real-browser">
-      <div className="rf-real-browser-top">
-        <div className="rf-real-browser-dots">
-          <span />
-          <span />
-          <span />
-        </div>
-        <span>app.raffros.com / agenda</span>
-        <div className="rf-real-browser-secure">
-          <ShieldCheck size={11} />
-          seguro
-        </div>
-      </div>
-
-      <div className="rf-real-browser-image-wrap">
-        <img
-          src={M.salon}
-          alt="Tela de agendamento e gestão da Raffros"
-          className="rf-real-browser-image"
-          loading="lazy"
-          onError={handleImageFallback}
-        />
-      </div>
     </div>
   );
 }
@@ -362,11 +321,10 @@ function MacbookMockup({ image, alt, path, className = "" }: { image: string; al
 }
 
 /* =========================================================
-   HEADER
+   HEADER — BARRA SUPERIOR FINA FOCADA EM CONVERSÃO
    ========================================================= */
 
-function Header() {
-  const [open, setOpen] = useState(false);
+function Header({ onOpenForm }: { onOpenForm: (source: string) => void }) {
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
 
@@ -377,11 +335,16 @@ function Header() {
       const currentScroll = window.scrollY;
       setScrolled(currentScroll > 20);
 
-      if (currentScroll > lastScroll && currentScroll > 200) {
+      if (currentScroll <= 40) {
+        setHidden(false);
+      } else if (currentScroll > lastScroll + 6 && currentScroll > 120) {
+        // Esconde suavemente ao descer a página (scroll do dedo pra cima no celular)
         setHidden(true);
-      } else if (currentScroll < lastScroll) {
+      } else if (currentScroll < lastScroll - 6) {
+        // Reaparece suavemente quando volta para o topo
         setHidden(false);
       }
+
       lastScroll = currentScroll <= 0 ? 0 : currentScroll;
     };
 
@@ -395,213 +358,208 @@ function Header() {
       window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const links = [
-    { label: "Como funciona", href: "#como-funciona" },
-    { label: "Gestão", href: "#gestao" },
-    // { label: "Para quem", href: "#para-quem" },
-    { label: "Planos", href: "#planos" },
-    { label: "Dúvidas", href: "#faq" },
-    { label: "♫ Playlist", href: "/playlist", isExternal: true },
-  ];
-
   return (
-    <>
-      <header
-        className={[
-          "rf-header",
-          scrolled ? "rf-header-scrolled" : "",
-          hidden ? "rf-header-hidden" : ""
-        ].join(" ")}
+    <header
+      className={[
+        "rf-header",
+        scrolled ? "rf-header-scrolled" : "",
+        hidden ? "rf-header-hidden" : "",
+      ].join(" ")}
+    >
+      <a
+        href="#inicio"
+        className="rf-logo"
+        aria-label="Raffros"
       >
-        <a
-          href="#inicio"
-          className="rf-logo"
-          aria-label="Raffros"
-        >
-          <img
-            src="/logo.svg"
-            alt="Raffros"
-            style={{ height: '32px', filter: 'invert(1)' }}
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-              const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-              if (fallback) fallback.style.display = 'flex';
-            }}
-          />
-          <div style={{ display: 'none', alignItems: 'center', gap: '6px', color: '#fff' }}>
-            <span className="rf-logo-mark" style={{ background: '#fff', color: '#000' }}>R</span>
-            <span style={{ color: '#fff', fontWeight: 700 }}>raffros</span>
-            <i style={{ color: 'var(--rf-accent)', fontStyle: 'normal' }}>.</i>
-          </div>
-        </a>
-
-        <nav className="rf-desktop-nav">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={(e) => {
-                if (link.href.startsWith('#')) {
-                  e.preventDefault();
-                  const targetId = link.href.replace('#', '');
-                  const element = document.getElementById(targetId);
-                  if (element) {
-                    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }
-                } else if (link.href === '/playlist') {
-                  trackEvent('click_playlist_nav_desktop');
-                }
-              }}
-              style={(link as { isExternal?: boolean }).isExternal ? { color: '#1DB954', fontWeight: 600 } : undefined}
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="rf-header-actions">
-          <button
-            className="rf-login"
-            onClick={() => goTo("/login")}
-          >
-            Entrar
-          </button>
-
-          <button
-            className="rf-header-cta"
-            onClick={() => {
-              trackEvent('click_cta_header_desktop');
-              goTo("/cadastro");
-            }}
-          >
-            Começar grátis
-            <ArrowUpRight size={14} />
-          </button>
+        <img
+          src="/logo.svg"
+          alt="Raffros"
+          style={{ height: '30px', filter: 'invert(1)' }}
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+            const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+            if (fallback) fallback.style.display = 'flex';
+          }}
+        />
+        <div style={{ display: 'none', alignItems: 'center', gap: '6px', color: '#fff' }}>
+          <span className="rf-logo-mark" style={{ background: '#fff', color: '#000' }}>R</span>
+          <span style={{ color: '#fff', fontWeight: 700 }}>raffros</span>
+          <i style={{ color: 'var(--rf-accent)', fontStyle: 'normal' }}>.</i>
         </div>
+      </a>
+
+      <div className="rf-header-slim-actions">
+        <button
+          type="button"
+          className="rf-login"
+          onClick={() => goTo("/login")}
+        >
+          Entrar
+        </button>
 
         <button
-          className="rf-mobile-menu"
-          onClick={() => setOpen((value) => !value)}
-          aria-label="Abrir menu"
+          type="button"
+          className="rf-header-cta"
+          onClick={() => onOpenForm('header_top_cta')}
         >
-          {open ? <X size={22} /> : <Menu size={22} />}
+          Testar grátis
+          <ArrowUpRight size={14} />
         </button>
-      </header>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="rf-menu"
-            initial={{ opacity: 0, clipPath: "circle(0% at 92% 4%)" }}
-            animate={{ opacity: 1, clipPath: "circle(150% at 92% 4%)" }}
-            exit={{ opacity: 0, clipPath: "circle(0% at 92% 4%)" }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="rf-menu-inner">
-              <div className="rf-menu-top">
-                <a href="/" onClick={() => setOpen(false)} className="rf-menu-logo" aria-label="Raffros">
-                  <img src="/logo.svg" alt="Raffros" />
-                </a>
-                <button className="rf-menu-close" onClick={() => setOpen(false)} aria-label="Fechar menu">
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="rf-menu-eyebrow">
-                <span className="rf-menu-dot" />
-                Salões · Esmalterias · Barbearias
-              </div>
-
-              <nav className="rf-menu-links">
-                {links.filter(l => !(l as { isExternal?: boolean }).isExternal).map((link, index) => (
-                  <motion.a
-                    key={link.href}
-                    href={link.href}
-                    className="rf-menu-link"
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.45, delay: 0.12 + index * 0.06, ease: [0.22, 1, 0.36, 1] }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setOpen(false);
-                      const targetId = link.href.replace('#', '');
-                      const element = document.getElementById(targetId);
-                      if (element) {
-                        setTimeout(() => {
-                          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 120);
-                      }
-                    }}
-                  >
-                    <span className="rf-menu-link-number">0{index + 1}</span>
-                    <span className="rf-menu-link-label">{link.label}</span>
-                    <ArrowUpRight size={20} className="rf-menu-link-arrow" />
-                  </motion.a>
-                ))}
-              </nav>
-
-              <div className="rf-menu-bottom">
-                <a
-                  href="/playlist"
-                  className="rf-menu-glass-card"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setOpen(false);
-                    trackEvent('click_playlist_nav_mobile');
-                    goTo("/playlist");
-                  }}
-                >
-                  <span className="rf-menu-glass-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                      <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424a.623.623 0 01-.857.208c-2.348-1.435-5.304-1.76-8.785-.964a.623.623 0 11-.277-1.215c3.809-.87 7.076-.496 9.712 1.115a.623.623 0 01.207.856zm1.223-2.72a.78.78 0 01-1.072.257C14.1 12.29 10.539 11.88 7.2 12.84a.78.78 0 01-.48-1.485c3.754-1.09 7.72-.562 10.832 1.277a.78.78 0 01.257 1.072zm.105-2.832C15.16 9.15 10.481 9 7.2 9.983a.937.937 0 11-.543-1.794C10.317 7.071 15.494 7.25 19.2 9.638a.937.937 0 01-1.286 1.234z" fill="#1DB954" />
-                    </svg>
-                  </span>
-                  <span className="rf-menu-glass-text">
-                    <strong>Som da Casa</strong>
-                    <small>Músicas &amp; Palavra do Dia</small>
-                  </span>
-                  <ArrowUpRight size={16} className="rf-menu-glass-arrow" />
-                </a>
-
-                <button
-                  type="button"
-                  className="rf-menu-cta"
-                  onClick={() => {
-                    setOpen(false);
-                    trackEvent('click_mobile_sticky_cta');
-                    goTo("/cadastro");
-                  }}
-                >
-                  Começar grátis
-                  <ArrowRight size={17} />
-                </button>
-
-                <button
-                  type="button"
-                  className="rf-menu-login"
-                  onClick={() => {
-                    setOpen(false);
-                    goTo("/login");
-                  }}
-                >
-                  Já tem conta? <strong>Entrar</strong>
-                </button>
-
-                <p className="rf-menu-note">7 dias grátis · Sem cartão · Cancele quando quiser</p>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+      </div>
+    </header>
   );
 }
 
 /* =========================================================
-   HERO
+   MODAL DE DEMONSTRAÇÃO RÁPIDA (39s) SEM SAIR DA PÁGINA
    ========================================================= */
 
-function Hero() {
+function DemoPreviewModal({
+  isOpen,
+  onClose,
+  onOpenForm,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenForm: (source: string) => void;
+}) {
+  const [activeSlide, setActiveSlide] = useState(0);
+  const slides = [
+    {
+      title: "1. Sua cliente escolhe o serviço e o horário",
+      caption: "Página com a sua logo e suas cores. Ela escolhe sozinha e ainda pode incluir outro serviço junto.",
+      image: M.booking2,
+    },
+    {
+      title: "2. Paga ou dá sinal no Pix na hora",
+      caption: "Com a segurança do Mercado Pago, o horário só fica confirmado sem dor de cabeça com furo.",
+      image: M.pix,
+    },
+    {
+      title: "3. Você vê tudo organizado no painel",
+      caption: "Agenda, faturamento do dia e previsão da semana na palma da mão, sem caderno.",
+      image: M.salon,
+    },
+  ];
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="rf-demo-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Demonstração da RAFFROS"
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.98 }}
+            onClick={(e) => e.stopPropagation()}
+            className="rf-demo-dialog"
+          >
+            <div className="rf-demo-dialog-head">
+              <div>
+                <span className="rf-demo-badge">Demonstração real</span>
+                <h3>Veja como sua cliente agenda em segundos</h3>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rf-demo-close"
+                aria-label="Fechar demonstração"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {DEMO_VIDEO_URL ? (
+              <div className="rf-demo-video-wrap">
+                <video
+                  src={DEMO_VIDEO_URL}
+                  muted
+                  playsInline
+                  controls
+                  preload="metadata"
+                  className="rf-demo-video"
+                />
+                <p className="rf-demo-caption">
+                  Vídeo demonstrativo sem som automático — toque no áudio se preferir ouvir.
+                </p>
+              </div>
+            ) : (
+              <div className="rf-demo-walkthrough">
+                <div className="rf-demo-tabs">
+                  {slides.map((s, idx) => (
+                    <button
+                      key={s.title}
+                      type="button"
+                      onClick={() => setActiveSlide(idx)}
+                      className={cn("rf-demo-tab", activeSlide === idx && "active")}
+                    >
+                      Passo {idx + 1}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="rf-demo-stage">
+                  <img
+                    src={slides[activeSlide].image}
+                    alt={slides[activeSlide].title}
+                    loading="lazy"
+                    onError={handleImageFallback}
+                  />
+                </div>
+
+                <div className="rf-demo-slide-text">
+                  <strong>{slides[activeSlide].title}</strong>
+                  <p>{slides[activeSlide].caption}</p>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="rf-demo-cta"
+              onClick={() => {
+                onClose();
+                onOpenForm('demo_modal_cta');
+              }}
+            >
+              Quero minha prévia grátis
+              <ArrowRight size={16} />
+            </button>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/* =========================================================
+   HERO — MESSAGE MATCH COM ANÚNCIO DO INSTAGRAM
+   ========================================================= */
+
+function Hero({
+  onOpenForm,
+  onOpenDemo,
+}: {
+  onOpenForm: (source: string) => void;
+  onOpenDemo: () => void;
+}) {
   return (
     <section
       id="inicio"
@@ -609,70 +567,73 @@ function Hero() {
     >
       <br /><br />
 
-
       <div className="rf-container rf-hero-container">
         <div className="rf-hero-copy">
+          <Reveal>
+            <SectionEyebrow dark>
+              PARA MANICURES, NAIL DESIGNERS E SALÕES
+            </SectionEyebrow>
+          </Reveal>
+
           <Reveal delay={0.08}>
             <h1>
-              Você não abriu seu salão
+              Seu salão agendando sozinho,
               <br />
-              pra ficar{" "}
-              <span>respondendo WhatsApp.</span>
+              <span>mesmo enquanto você atende.</span>
             </h1>
           </Reveal>
 
           <Reveal delay={0.14}>
             <p className="rf-hero-description">
-              Agendamento online e gestão simples. Seu cliente agenda sozinho pelo Instagram ou WhatsApp, 24 horas por dia.
+              Sua cliente entra na sua página, com a sua logo e as suas cores, escolhe o serviço e o horário e já paga no Pix. Sem robô de &ldquo;digite 1, digite 2&rdquo;. Sem você parar o atendimento para responder WhatsApp.
             </p>
           </Reveal>
 
           <Reveal delay={0.20}>
             <div className="rf-hero-actions">
               <button
-                className="rf-primary-button"
-                onClick={() => {
-                  trackEvent('click_comecar_gratis_hero');
-                  goTo("/cadastro");
-                }}
+                type="button"
+                className="rf-primary-button rf-primary-button-lg"
+                onClick={() => onOpenForm('hero_primary_cta')}
               >
-                Começar grátis
+                Quero minha prévia grátis
                 <ArrowRight size={17} />
               </button>
 
-              <a
-                href="#como-funciona"
+              <button
+                type="button"
                 className="rf-secondary-button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  document.getElementById("como-funciona")?.scrollIntoView({ behavior: "smooth" });
-                }}
+                onClick={onOpenDemo}
               >
-                Como funciona
-                <ArrowDown size={15} />
-              </a>
+                <Play size={14} />
+                Ver como funciona
+              </button>
             </div>
+
+            <p className="rf-hero-risk">
+              7 dias grátis · Planos a partir de R$ 17,90/mês · Sem compromisso
+            </p>
           </Reveal>
 
           <Reveal delay={0.28} className="rf-hero-trust-slot">
             <div className="rf-hero-trust">
               <div className="rf-trust-item">
-                <span className="rf-trust-value">100%</span>
-                <span className="rf-trust-label">online</span>
-              </div>
-
-              <div className="rf-trust-line" />
-
-              <div className="rf-trust-item">
                 <span className="rf-trust-value">7 dias</span>
-                <span className="rf-trust-label">grátis</span>
+                <span className="rf-trust-label">grátis sem cartão</span>
               </div>
 
               <div className="rf-trust-line" />
 
               <div className="rf-trust-item">
-                <span className="rf-trust-value">0 furos</span>
-                <span className="rf-trust-label">na agenda</span>
+                <span className="rf-trust-value">R$ 17,90</span>
+                <span className="rf-trust-label">planos a partir de</span>
+              </div>
+
+              <div className="rf-trust-line" />
+
+              <div className="rf-trust-item">
+                <span className="rf-trust-value">Pix</span>
+                <span className="rf-trust-label">via Mercado Pago</span>
               </div>
             </div>
           </Reveal>
@@ -687,91 +648,25 @@ function Hero() {
 }
 
 /* =========================================================
-   STATEMENT
+   DOR ESPELHADA — VOCÊ SE RECONHECE?
    ========================================================= */
 
-function Statement() {
-  return (
-    <section id="produto" className="rf-statement">
-      <GridLines />
-
-      <div className="rf-container">
-        <div className="rf-statement-grid">
-          <div>
-            <Reveal>
-              <SectionEyebrow>
-                O PROBLEMA QUE TODOS IGNORAM
-              </SectionEyebrow>
-            </Reveal>
-
-            <Reveal delay={0.1}>
-              <h2>
-                Seu negócio não cresce
-                <br />
-                se você estiver preso
-                <br />
-                <em>no operacional.</em>
-              </h2>
-            </Reveal>
-
-            <Reveal delay={0.18}>
-              <p>
-                Enquanto você está com o pincel ou a escova na mão, a próxima cliente já deveria ter o horário confirmado. Não pelo WhatsApp. Automaticamente.
-              </p>
-            </Reveal>
-          </div>
-
-          <Reveal delay={0.24}>
-            <div className="rf-statement-visual" style={{ position: 'relative', width: '100%', minHeight: '550px', display: 'flex', alignItems: 'center', justifyContent: 'center', perspective: '1200px' }}>
-              <img
-                src={M.themeA}
-                alt="Tema Claro"
-                style={{ position: 'absolute', width: '42%', left: '5%', zIndex: 1, filter: 'blur(1px) brightness(0.8)', transform: 'rotate(-16deg) translateY(20px) scale(0.9)', borderRadius: '24px', boxShadow: '0 20px 30px rgba(0,0,0,0.3)' }}
-                loading="lazy"
-                onError={handleImageFallback}
-              />
-              <img
-                src={M.themeC}
-                alt="Tema Elegante"
-                style={{ position: 'absolute', width: '42%', right: '5%', zIndex: 1, filter: 'blur(1px) brightness(0.8)', transform: 'rotate(16deg) translateY(20px) scale(0.9)', borderRadius: '24px', boxShadow: '0 20px 30px rgba(0,0,0,0.3)' }}
-                loading="lazy"
-                onError={handleImageFallback}
-              />
-              <img
-                src={M.themeB}
-                alt="Raffros App"
-                style={{ position: 'relative', width: '52%', zIndex: 3, transform: 'translateY(-10px) scale(1.05)', borderRadius: '24px', boxShadow: '0 30px 60px rgba(0,0,0,0.6)' }}
-                loading="lazy"
-                onError={handleImageFallback}
-              />
-            </div>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   PROBLEM / PAIN
-   ========================================================= */
-
-function ProblemSection() {
+function ProblemSection({ onOpenForm }: { onOpenForm: (source: string) => void }) {
   const problems = [
     {
       number: "01",
-      title: "\"Tem horário amanhã?\"",
-      text: "Cada mensagem respondida no celular é um minuto a menos fazendo unhas, escova ou corte. Com a mão ocupada, isso vira horas perdidas por semana.",
+      title: "Cliente chamando no WhatsApp enquanto você atende",
+      text: "Você está com a mão na cliente, o celular não para de vibrar e, quando finalmente consegue responder, ela já fechou horário em outro lugar.",
     },
     {
       number: "02",
-      title: "Cliente que some sem avisar",
-      text: "Sem confirmação e sem sinal, o horário fica vago. Aquela cliente que queria encaixe não entrou porque o furo já estava lá.",
+      title: "Horário vago porque ninguém respondeu na hora",
+      text: "Quem lembra de agendar à noite ou no intervalo não quer esperar horas — e muito menos conversar com robô chato de \"digite 1, digite 2\".",
     },
     {
       number: "03",
-      title: "Equipe sem agenda clara",
-      text: "Cada manicure, cabeleireira ou barbeiro gerenciando o próprio WhatsApp significa horário duplicado, cliente esperando e problema que cai no seu colo.",
+      title: "Cliente que marca, falta e você perde o horário",
+      text: "Sem pagamento ou sinal no Pix, a cliente desmarca em cima da hora ou some. A cadeira fica vazia e aquele dinheiro não volta mais.",
     },
   ];
 
@@ -781,17 +676,17 @@ function ProblemSection() {
         <div className="rf-problem-heading">
           <Reveal>
             <SectionEyebrow dark>
-              OS TRÊS PROBLEMAS QUE CUSTAM DINHEIRO TODO DIA
+              VOCÊ SE RECONHECE?
             </SectionEyebrow>
           </Reveal>
 
           <Reveal delay={0.08}>
             <h2>
-              Três motivos
+              Três cenas que
               <br />
-              que travam
+              fazem você perder
               <br />
-              <span>qualquer salão.</span>
+              <span>dinheiro todo dia.</span>
             </h2>
           </Reveal>
         </div>
@@ -818,13 +713,29 @@ function ProblemSection() {
             </Reveal>
           ))}
         </div>
+
+        <Reveal delay={0.22}>
+          <div className="rf-problem-closing">
+            <p className="rf-problem-closing-text">
+              Não é falta de cliente. <strong>É falta de uma página que agenda por você.</strong>
+            </p>
+            <button
+              type="button"
+              className="rf-primary-button rf-primary-button-lg"
+              onClick={() => onOpenForm('problem_closing_cta')}
+            >
+              Quero minha prévia grátis
+              <ArrowRight size={17} />
+            </button>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
 }
 
 /* =========================================================
-   BOOKING SECTION
+   COMO FUNCIONA EM 3 PASSOS
    ========================================================= */
 
 function BookingSection() {
@@ -837,21 +748,21 @@ function BookingSection() {
         <div className="rf-section-intro">
           <Reveal>
             <SectionEyebrow>
-              COMO FUNCIONA · O FIM DAS MENSAGENS
+              COMO FUNCIONA · EM 3 PASSOS SIMPLES
             </SectionEyebrow>
           </Reveal>
 
           <Reveal delay={0.08}>
             <h2>
-              Sua agenda
+              Sua página pronta,
               <br />
-              <span>trabalha por você. 24h.</span>
+              <span>sem complicação.</span>
             </h2>
           </Reveal>
 
           <Reveal delay={0.16}>
             <p>
-              Às 23h, uma cliente abre seu Instagram, clica no link da bio e agenda a manicure de amanhã às 9h. Você não precisou responder nada. O horário está lá quando você acorda.
+              Você não precisa perder horas configurando nada sozinha. A gente monta sua prévia com as suas cores para você testar na prática com suas clientes.
             </p>
           </Reveal>
         </div>
@@ -865,18 +776,18 @@ function BookingSection() {
             {[
               {
                 icon: Globe2,
-                title: "Link na bio. Agenda feita.",
-                text: "Coloca o link no Instagram ou WhatsApp. A cliente abre, escolhe o serviço, a profissional e o horário. Em menos de 1 minuto.",
+                title: "1. A gente monta sua página com a sua logo e suas cores",
+                text: "Você informa o nome do seu salão e recebe no WhatsApp a prévia com a identidade da sua marca — bonita, limpa e fácil de usar no celular.",
               },
               {
                 icon: CalendarDays,
-                title: "Só mostra o que está livre",
-                text: "Cada profissional tem sua agenda. O sistema bloqueia automaticamente o que já foi preenchido. Zero conflito de horário.",
+                title: "2. Você coloca o link na bio do Instagram e no WhatsApp",
+                text: "Sua cliente abre o link, escolhe o serviço, o dia e o horário sozinha — e ainda pode incluir outro serviço junto no mesmo atendimento.",
               },
               {
                 icon: ShieldCheck,
-                title: "Confirmado. Sem WhatsApp.",
-                text: "A cliente recebe a confirmação na hora. Você abre o painel e vê a agenda cheia. Simples assim.",
+                title: "3. Ela agenda e paga no Pix; você vê tudo no painel",
+                text: "O Pix cai com a segurança do Mercado Pago e você só abre o painel para acompanhar a agenda organizada e o faturamento da semana.",
               },
             ].map((item, index) => {
               const Icon = item.icon;
@@ -907,7 +818,96 @@ function BookingSection() {
 }
 
 /* =========================================================
-   DASHBOARD SECTION
+   COMPARAÇÃO DIRETA — 3 PONTOS DIRETOS QUE PERSUADEM
+   ========================================================= */
+
+function ComparisonSection({ onOpenForm }: { onOpenForm: (source: string) => void }) {
+  const rows = [
+    {
+      topic: "Agendamento 24h",
+      before: "WhatsApp parado enquanto você atende ou robô de \"digite 1\"",
+      raffros: "Cliente escolhe o serviço e marca sozinha em 30 segundos",
+    },
+    {
+      topic: "Fim das faltas no Pix",
+      before: "Marca no fio do bigode, falta e deixa sua cadeira vazia",
+      raffros: "Sinal ou pagamento no Pix via Mercado Pago na hora",
+    },
+    {
+      topic: "Agenda e faturamento claros",
+      before: "Caderno de papel e conta no chute no fim da semana",
+      raffros: "Agenda organizada e previsão de faturamento em uma tela",
+    },
+  ];
+
+  return (
+    <section id="comparacao" className="rf-compare">
+      <div className="rf-container">
+        <div className="rf-compare-heading">
+          <Reveal>
+            <SectionEyebrow dark>
+              COMPARAÇÃO DIRETA
+            </SectionEyebrow>
+          </Reveal>
+
+          <Reveal delay={0.08}>
+            <h2>
+              WhatsApp na mão
+              <br />
+              <span>vs. RAFFROS.</span>
+            </h2>
+          </Reveal>
+        </div>
+
+        <Reveal delay={0.14}>
+          <div className="rf-compare-table" role="table" aria-label="Comparação WhatsApp versus RAFFROS">
+            <div className="rf-compare-head" role="row">
+              <div className="rf-compare-head-topic" role="columnheader">Na prática</div>
+              <div className="rf-compare-head-old" role="columnheader">WhatsApp / robô chato</div>
+              <div className="rf-compare-head-new" role="columnheader">RAFFROS</div>
+            </div>
+
+            {rows.map((row) => (
+              <div key={row.topic} className="rf-compare-row" role="row">
+                <div className="rf-compare-topic" role="cell">
+                  {row.topic}
+                </div>
+                <div className="rf-compare-old" role="cell">
+                  <span className="rf-compare-icon-old" aria-hidden="true">
+                    <X size={13} />
+                  </span>
+                  <span>{row.before}</span>
+                </div>
+                <div className="rf-compare-new" role="cell">
+                  <span className="rf-compare-icon-new" aria-hidden="true">
+                    <Check size={13} />
+                  </span>
+                  <span>{row.raffros}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+
+        <Reveal delay={0.2}>
+          <div className="rf-compare-cta-wrap">
+            <button
+              type="button"
+              className="rf-primary-button rf-primary-button-lg"
+              onClick={() => onOpenForm('comparison_cta')}
+            >
+              Quero minha prévia grátis
+              <ArrowRight size={17} />
+            </button>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   BENEFÍCIOS EM DINHEIRO E TEMPO + PAINEL REAL
    ========================================================= */
 
 function DashboardSection() {
@@ -920,52 +920,52 @@ function DashboardSection() {
         <div className="rf-dashboard-copy">
           <Reveal>
             <SectionEyebrow dark>
-              PAINEL DE GESTÃO · TUDO EM UM SÓ LUGAR
+              MAIS DINHEIRO NO CAIXA · MAIS TEMPO PARA VOCÊ
             </SectionEyebrow>
           </Reveal>
 
           <Reveal delay={0.08}>
             <h2>
-              <span className="rf-highlight-orange">Você administra o salão</span>
+              <span className="rf-highlight-orange">Agenda organizada,</span>
               <br />
-              <span className="rf-highlight-white">sem largar o pincel.</span>
+              <span className="rf-highlight-white">caixa claro e sem caderno.</span>
             </h2>
           </Reveal>
 
           <Reveal delay={0.16}>
             <p>
-              Agenda, clientes, equipe, serviços e caixa em uma tela só. Sem planilha, sem caderninho, sem depender de ninguém.
+              Você abre o painel no celular ou computador e vê todos os atendimentos, o faturamento do dia e a previsão da semana em segundos.
             </p>
           </Reveal>
         </div>
 
         <Reveal delay={0.1}>
-          <MacbookMockup image={M.salon} alt="Tela de agendamento e gestão da Raffros para salões e esmalterias" path="app.raffros.com / agenda" className="rf-dashboard-macbook" />
+          <MacbookMockup image={M.salon} alt="Painel real de agenda e faturamento da RAFFROS" path="app.raffros.com / agenda" className="rf-dashboard-macbook" />
         </Reveal>
 
         <div className="rf-feature-strip">
           <div>
             <span>01</span>
-            <strong>Agenda</strong>
-            <p>Dia inteiro na palma da mão.</p>
+            <strong>Menos horário perdido</strong>
+            <p>Sua cliente marca sozinha assim que pensa em agendar, sem esperar você terminar o atendimento.</p>
           </div>
 
           <div>
             <span>02</span>
-            <strong>Equipe</strong>
-            <p>Cada um sabe o que faz.</p>
+            <strong>Menos falta com Pix antecipado</strong>
+            <p>Sinal ou pagamento no Pix via Mercado Pago garante compromisso real e evita cadeira vazia.</p>
           </div>
 
           <div>
             <span>03</span>
-            <strong>Clientes</strong>
-            <p>Histórico de todo mundo.</p>
+            <strong>Agenda organizada sem caderno</strong>
+            <p>Todos os horários, serviços e clientes salvos — e ela ainda pode incluir outro serviço no mesmo horário.</p>
           </div>
 
           <div>
             <span>04</span>
-            <strong>Financeiro</strong>
-            <p>Número real, não chute.</p>
+            <strong>Previsão de faturamento da semana</strong>
+            <p>Veja quanto vai entrar nos próximos dias em uma tela só, sem perder tempo fazendo conta na mão.</p>
           </div>
         </div>
       </div>
@@ -973,16 +973,36 @@ function DashboardSection() {
   );
 }
 
-
 /* =========================================================
-   REAL PRODUCT GALLERY
+   PROVA REAL DO PRODUTO FUNCIONANDO
    ========================================================= */
 
 function RealProductGallery() {
   const screens = [
-    { number: "01", label: "AGENDAMENTO", title: "30 segundos. Horário marcado.", text: "O cliente escolhe o serviço, o profissional e o horário sem precisar mandar uma mensagem sequer.", image: M.booking, className: "rf-gallery-main" },
-    { number: "02", label: "SERVIÇOS", title: "Unhas, escova, coloração...tudo lá.", text: "Cada serviço com duração e preço exibidos antes de confirmar. A cliente sabe exatamente o que vai pagar.", image: M.services, className: "" },
-    { number: "03", label: "PIX", title: "Sinal na hora. Furo nunca.", text: "Você define o percentual de entrada. O cliente paga na hora de marcar. Sem sinal, sem horário.", image: M.pix, className: "" },
+    {
+      number: "01",
+      label: "PÁGINA DO SEU SALÃO",
+      title: "Com a sua logo e suas cores.",
+      text: "A cliente abre o seu link no celular, escolhe o serviço, o dia e o horário sem baixar aplicativo e sem robô chato.",
+      image: M.booking,
+      className: "rf-gallery-main",
+    },
+    {
+      number: "02",
+      label: "MAIS VALOR POR CLIENTE",
+      title: "Ela ainda pode incluir outro serviço.",
+      text: "Na hora de confirmar, sua cliente vê seus outros serviços e pode incluir mais um no mesmo horário — aumentando seu faturamento sem esforço.",
+      image: M.services,
+      className: "",
+    },
+    {
+      number: "03",
+      label: "MERCADO PAGO",
+      title: "Pix na hora. Sem dor de cabeça.",
+      text: "Você escolhe se cobra sinal ou valor integral no Pix pela própria página, com a segurança do Mercado Pago.",
+      image: M.pix,
+      className: "",
+    },
   ];
 
   return (
@@ -991,21 +1011,21 @@ function RealProductGallery() {
         <div className="rf-real-gallery-heading">
           <Reveal>
             <SectionEyebrow dark>
-              A EXPERIÊNCIA DO CLIENTE · LEVA MENOS DE 1 MINUTO
+              VEJA NA PRÁTICA · TELAS REAIS DA RAFFROS
             </SectionEyebrow>
           </Reveal>
 
           <Reveal delay={0.08}>
             <h2>
-              A primeira impressão
+              Sua cliente agenda fácil.
               <br />
-              <span>já é sua.</span>
+              <span>Seu salão parece ainda maior.</span>
             </h2>
           </Reveal>
 
           <Reveal delay={0.16}>
             <p>
-              Seu cliente julga o negócio antes de entrar pela porta. Uma página de agendamento profissional já diz que você é diferente.
+              Veja telas reais do aplicativo funcionando. Peça sua prévia grátis para ver como fica com o nome, a logo e as cores do seu espaço.
             </p>
           </Reveal>
         </div>
@@ -1044,454 +1064,17 @@ function RealProductGallery() {
 }
 
 /* =========================================================
-   TEAM
+   OFERTA E PREÇO — CARD ÚNICO, LIMPO E DIRETO (R$ 17,90/MÊS)
    ========================================================= */
 
-
-function TeamSection() {
-  return (
-    <section className="rf-team-section">
-      <div className="rf-container">
-        <div className="rf-team-grid">
-          <div className="rf-team-copy">
-            <Reveal>
-              <SectionEyebrow>
-                SUA EQUIPE · CADA UM NO SEU LUGAR
-              </SectionEyebrow>
-            </Reveal>
-
-            <Reveal delay={0.08}>
-              <h2>
-                Cada manicure.
-                <br />
-                Cada cabeleireira.
-                <br />
-                <span>Sua própria agenda.</span>
-              </h2>
-            </Reveal>
-
-            <Reveal delay={0.16}>
-              <p>
-                Cadastre cada profissional com seus serviços, horários e permissões. Cada um vê só o que precisa. Você vê tudo — sem precisar ser o intermediador de nada.
-              </p>
-            </Reveal>
-          </div>
-
-          <Reveal
-            delay={0.14}
-            className="rf-team-visual"
-          >
-            <div className="rf-team-real-wrap">
-              <MacbookMockup image={M.salon} alt="Gestão de equipe da Raffros" path="app.raffros.com / equipe" className="rf-team-macbook" />
-
-              <div className="rf-team-real-badge">
-                <span />
-                <div>
-                  <strong>Equipe independente</strong>
-                  <small>Cada um sabe o que tem hoje</small>
-                </div>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   BIG TYPOGRAPHY SECTION
-   ========================================================= */
-
-function PhilosophySection() {
-  return (
-    <section className="rf-philosophy">
-      <div className="rf-container">
-        <Reveal>
-          <div className="rf-philosophy-label">
-            RAFFROS / VERDADE
-          </div>
-        </Reveal>
-
-        <Reveal delay={0.08}>
-          <h2>
-            Cada horário vazio
-            <br />
-            é dinheiro
-            <br />
-            que foi embora.
-          </h2>
-        </Reveal>
-
-        <Reveal delay={0.16}>
-          <p>
-            Uma escova não feita não volta. Um alongamento perdido não se recupera. Cada furo na agenda é receita que não entrou. A Raffros existe para isso não acontecer mais.
-          </p>
-        </Reveal>
-
-        <Reveal delay={0.22}>
-          <div className="rf-philosophy-mark">
-            <Sparkles size={18} />
-            <span>MENOS OPERAÇÃO. MAIS NEGÓCIO. RAFFROS.</span>
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   AUDIENCE
-   ========================================================= */
-
-function AudienceSection() {
-  const audiences = [
-    {
-      index: "01",
-      title: "Salões de beleza",
-      description:
-        "Equipe, serviços e clientes organizados em uma única operação.",
-      icon: Sparkles,
-      bgImage: "/images/salao-cachos.jpg"
-    },
-    {
-      index: "02",
-      title: "Esmalterias",
-      description:
-        "Uma agenda simples para você cuidar da experiência.",
-      icon: CalendarDays,
-      bgImage: "/images/manicure-celular.jpg"
-    },
-    {
-      index: "03",
-      title: "Studios & autônomas",
-      description:
-        "Mais horários preenchidos. Menos conversa para fechar cada atendimento.",
-      icon: Scissors,
-      bgImage: "/images/barbearia.jpg"
-    },
+function PricingSection({ onOpenForm }: { onOpenForm: (source: string) => void }) {
+  const offerFeatures = [
+    "Página pronta com a sua logo e suas cores",
+    "Agendamento 24h sem robô de \"digite 1\"",
+    "Cliente pode incluir outro serviço no mesmo horário",
+    "Sinal no Pix via Mercado Pago + suporte 24h",
   ];
 
-  return (
-    <section
-      id="para-quem"
-      className="rf-audience"
-    >
-      <div className="rf-container">
-        <div className="rf-audience-header">
-          <Reveal>
-            <SectionEyebrow>
-              PARA QUEM É O RAFFROS
-            </SectionEyebrow>
-          </Reveal>
-
-          <Reveal delay={0.08}>
-            <h2>
-              Um sistema.
-              <br />
-              Seu jeito de trabalhar.
-            </h2>
-          </Reveal>
-        </div>
-
-        <div className="rf-audience-grid">
-          {audiences.map((item, index) => {
-            const Icon = item.icon;
-
-            return (
-              <Reveal
-                key={item.title}
-                delay={index * 0.08}
-              >
-                <div
-                  className="rf-audience-card"
-                  style={{
-                    backgroundImage: `linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 40%, rgba(0,0,0,0.1) 100%), url(${item.bgImage})`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    color: '#fff',
-                    border: 'none',
-                    minHeight: '380px'
-                  }}
-                >
-                  <div className="rf-audience-top">
-                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>{item.index}</span>
-                    <Icon size={22} style={{ color: 'rgba(255,255,255,0.7)' }} />
-                  </div>
-
-                  <div className="rf-audience-content">
-                    <h3 style={{ color: '#fff' }}>{item.title}</h3>
-                    <p style={{ color: 'rgba(255,255,255,0.8)' }}>{item.description}</p>
-                  </div>
-
-                  <ArrowUpRight className="rf-audience-arrow" style={{ color: 'rgba(255,255,255,0.7)' }} />
-                </div>
-              </Reveal>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-
-/* =========================================================
-   FINANCE / REAL MOCKUP
-   ========================================================= */
-
-function FinanceRealSection() {
-  return (
-    <section className="rf-finance-real">
-      <div className="rf-container">
-        <div className="rf-finance-real-heading">
-          <Reveal>
-            <SectionEyebrow dark>
-              FINANCEIRO · PARE DE ADIVINHAR QUANTO ENTROU
-            </SectionEyebrow>
-          </Reveal>
-
-          <Reveal delay={0.08}>
-            <h2>
-              Quanto entrou
-              <br />
-              <span>hoje no salão?</span>
-            </h2>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            <p>
-              Se você não sabe responder isso em 10 segundos, a Raffros resolve. Faturamento, ocupação por profissional e desempenho do dia — na tela.
-            </p>
-          </Reveal>
-        </div>
-
-        <Reveal delay={0.12}>
-          <MacbookMockup image={M.metrics} alt="Visão geral de métricas da Raffros" path="app.raffros.com / visão geral" className="rf-finance-macbook" />
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   PAYMENT / ANTI-FURO
-   ========================================================= */
-
-function PaymentRealSection() {
-  return (
-    <section className="rf-payment-real">
-      <div className="rf-container">
-        <div className="rf-payment-real-grid">
-          <Reveal>
-            <div className="rf-payment-real-devices">
-              <div className="rf-payment-device rf-payment-device-back">
-                <span className="rf-real-phone-island" />
-                <img src={M.payment} alt="Pagamento Raffros" loading="lazy" onError={handleImageFallback} />
-              </div>
-
-              <div className="rf-payment-device rf-payment-device-front">
-                <span className="rf-real-phone-island" />
-                <img src={M.pix} alt="Pagamento via Pix Raffros" loading="lazy" onError={handleImageFallback} />
-              </div>
-
-
-            </div>
-          </Reveal>
-
-          <Reveal delay={0.1}>
-            <SectionEyebrow dark>
-              ANTI-FURO · CLIENTE PAGOU, HORÁRIO GARANTIDO
-            </SectionEyebrow>
-
-            <h2>
-              Sumiu sem avisar?
-              <br />
-              <span>Não acontece mais.</span>
-            </h2>
-
-            <p>
-              Você define a entrada. A cliente paga via Pix antes de confirmar. Se não pagou, o horário não é dela. Fim do furo.
-            </p>
-
-            <div className="rf-payment-cards-list">
-              {[
-                {
-                  number: "01",
-                  title: "Você define o percentual",
-                  desc: "Defina o valor da entrada que faz sentido para cada serviço.",
-                },
-                {
-                  number: "02",
-                  title: "Pagamento via Pix na hora",
-                  desc: "Cai direto na sua conta, em segundos, sem mandar comprovante.",
-                },
-                {
-                  number: "03",
-                  title: "Horário confirmado só com sinal",
-                  desc: "Se não pagou, a vaga continua aberta. Fim do furo na agenda.",
-                },
-              ].map((step) => (
-                <div key={step.number}>
-                  <span>{step.number}</span>
-                  <strong>{step.title}</strong>
-                  <p>{step.desc}</p>
-                </div>
-              ))}
-            </div>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   DOMICÍLIO / REAL MOCKUP
-   ========================================================= */
-
-function DomicilioRealSection() {
-  return (
-    <section className="rf-domicilio-real">
-      <div className="rf-container">
-        <div className="rf-domicilio-real-grid">
-          <Reveal>
-            <SectionEyebrow dark>
-              10 / ATENDIMENTO A DOMICÍLIO
-            </SectionEyebrow>
-
-            <h2>
-              Você escolhe
-              <br />
-              onde atende.
-              <br />
-              <span>Sem complicar.</span>
-            </h2>
-
-            <p>
-              Ativar atendimento a domicílio é um clique. Você define o raio, o cliente informa o endereço e o sistema valida na hora. Sem WhatsApp. Sem vai-e-vem.
-            </p>
-
-            <div className="rf-domicilio-real-points">
-              {[
-                "Raio configurável",
-                "Endereço do cliente",
-                "Taxa de deslocamento",
-                "Agenda específica",
-              ].map((item) => (
-                <div key={item}>
-                  <CheckCircle2 size={15} />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-          </Reveal>
-
-          <Reveal delay={0.12}>
-            <div className="rf-domicilio-real-device">
-              <div className="rf-domicilio-real-ring ring-one" />
-              <div className="rf-domicilio-real-ring ring-two" />
-              <div className="rf-domicilio-real-ring ring-three" />
-
-              <div className="rf-domicilio-phone">
-                <span className="rf-real-phone-island" />
-                <img
-                  src={M.domicilio}
-                  alt="Escolha de atendimento a domicílio na Raffros"
-                  loading="lazy"
-                  onError={handleImageFallback}
-                />
-              </div>
-
-              <div className="rf-domicilio-location">
-                <MapPin size={13} />
-                cliente dentro do raio
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   PERSONALIZATION / REAL THEMES
-   ========================================================= */
-
-function PersonalizationRealSection() {
-  const themes = [
-    { image: M.themeA, label: "Clássico" },
-    { image: M.themeB, label: "Noir" },
-    { image: M.themeC, label: "Elegante" },
-  ];
-
-  return (
-    <section className="rf-personalization-real">
-      <div className="rf-container">
-        <div className="rf-personalization-real-heading">
-          <Reveal>
-            <SectionEyebrow dark>
-              11 / SUA IDENTIDADE
-            </SectionEyebrow>
-          </Reveal>
-
-          <Reveal delay={0.08}>
-            <h2>
-              Sua página.
-              <br />
-              <span>Sua identidade.</span>
-            </h2>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            <p>
-              Escolha um tema e pronto. A página onde seu cliente agenda já parece que foi feita por um designer — porque foi.
-            </p>
-          </Reveal>
-        </div>
-
-        <Reveal delay={0.12}>
-          <div className="rf-theme-stage">
-            {themes.map((theme, index) => (
-              <motion.div
-                key={theme.label}
-                className={cn(
-                  "rf-theme-phone",
-                  index === 0 && "rf-theme-phone-left",
-                  index === 1 && "rf-theme-phone-center",
-                  index === 2 && "rf-theme-phone-right"
-                )}
-                animate={{ y: [0, index === 1 ? -10 : -6, 0] }}
-                transition={{
-                  duration: 5 - index * 0.35,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: index * 0.35,
-                }}
-              >
-                <div className="rf-theme-phone-frame">
-                  <span className="rf-real-phone-island" />
-                  <img src={theme.image} alt={`Tema ${theme.label}`} loading="lazy" onError={handleImageFallback} />
-                </div>
-                {index === 1 && (
-                  <span className="rf-theme-label">{theme.label}</span>
-                )}
-              </motion.div>
-            ))}
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================
-   PRICING
-   ========================================================= */
-
-
-function PricingSection() {
   return (
     <section
       id="planos"
@@ -1501,87 +1084,68 @@ function PricingSection() {
         <div className="rf-pricing-header">
           <Reveal>
             <SectionEyebrow dark>
-              PLANOS E PREÇOS · COMECE HOJE
+              OFERTA CLARA · SEM PEGADINHA
             </SectionEyebrow>
           </Reveal>
 
           <Reveal delay={0.08}>
             <h2>
-              Custa menos
+              7 dias grátis.
               <br />
-              <span>do que um furo na agenda.</span>
+              <span>A partir de R$ 17,90/mês.</span>
             </h2>
           </Reveal>
 
           <Reveal delay={0.16}>
             <p>
-              Um único horário perdido já cobre o plano inteiro do mês.
-              7 dias grátis, sem cartão, sem enrolação.
+              Teste com suas clientes reais e só continue depois se fizer sentido.
             </p>
           </Reveal>
         </div>
 
-        <div className="rf-pricing-grid">
-          {plans.map((plan, index) => (
-            <Reveal
-              key={plan.name}
-              delay={index * 0.08}
-            >
-              <div
-                className={`rf-price-card ${plan.featured
-                  ? "rf-price-featured"
-                  : ""
-                  }`}
-              >
-                {plan.featured && (
-                  <div className="rf-price-badge">
-                    MAIS ESCOLHIDO
-                  </div>
-                )}
-
-                <div className="rf-price-top">
-                  <span>{plan.name}</span>
-                  <small>{plan.description}</small>
-                </div>
-
-                <div className="rf-price-value">
-                  <small>R$</small>
-                  <strong>{plan.price}</strong>
-                  <span>/mês</span>
-                </div>
-
-                <div className="rf-price-divider" />
-
-                <div className="rf-price-features">
-                  {plan.features.map((feature) => (
-                    <div key={feature}>
-                      <Check size={15} />
-                      <span>{feature}</span>
-                    </div>
-                  ))}
-                </div>
-                <br />
-                <button
-                  className={
-                    plan.featured
-                      ? "rf-price-button featured"
-                      : "rf-price-button"
-                  }
-                  onClick={() => {
-                    trackEvent(`click_plan_${plan.name.toLowerCase()}`);
-                    goTo("/cadastro");
-                  }}
-                >
-                  Começar grátis
-                  <ArrowRight size={15} />
-                </button>
-
-                <small className="rf-price-foot">
-                  7 dias grátis · cancele quando quiser
-                </small>
+        <div className="rf-pricing-single">
+          <Reveal delay={0.1}>
+            <div className="rf-price-card rf-price-featured">
+              <div className="rf-price-badge rf-price-badge-inline">
+                7 DIAS GRÁTIS PARA TESTAR
               </div>
-            </Reveal>
-          ))}
+
+              <div className="rf-price-top">
+                <span>Prévia Grátis + Teste Completo</span>
+                <small>Sem cartão para testar · Cancele quando quiser</small>
+              </div>
+
+              <div className="rf-price-entry-label">Planos a partir de</div>
+              <div className="rf-price-value">
+                <small>R$</small>
+                <strong>17,90</strong>
+                <span>/mês</span>
+              </div>
+
+              <div className="rf-price-divider" />
+
+              <div className="rf-price-features">
+                {offerFeatures.map((feature) => (
+                  <div key={feature}>
+                    <Check size={15} />
+                    <span>{feature}</span>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="rf-price-button featured"
+                onClick={() => onOpenForm('pricing_offer_cta')}
+              >
+                Montar minha prévia grátis
+                <ArrowRight size={15} />
+              </button>
+
+              <small className="rf-price-foot">
+                Sem compromisso · Sem fidelidade ou multa
+              </small>
+            </div>
+          </Reveal>
         </div>
       </div>
     </section>
@@ -1589,47 +1153,45 @@ function PricingSection() {
 }
 
 /* =========================================================
-   CTA
+   CTA FINAL — LIMPO E DIRETO
    ========================================================= */
 
-function FinalCTA() {
+function FinalCTA({ onOpenForm }: { onOpenForm: (source: string) => void }) {
   return (
-    <section className="rf-final-cta">
+    <section id="cta-final" className="rf-final-cta">
       <Noise />
       <GridLines dark />
 
       <div className="rf-container">
         <Reveal>
           <SectionEyebrow dark>
-            AGORA É A HORA
+            SUA PRÓXIMA CLIENTE
           </SectionEyebrow>
         </Reveal>
 
         <Reveal delay={0.08}>
           <h2>
-            Amanhã você
+            Deixe sua cliente
             <br />
-            pode abrir o salão
+            agendar sozinha
             <br />
-            <span>com agenda cheia.</span>
+            <span>enquanto você atende.</span>
           </h2>
         </Reveal>
 
         <Reveal delay={0.16}>
           <p>
-            Ou pode abrir o WhatsApp mais uma vez, responder mais uma vez e fechar o dia sem saber quanto entrou. Quem assinou a Raffros não volta atrás.
+            Montamos sua prévia grátis com as suas cores e mandamos no WhatsApp para você testar por 7 dias.
           </p>
         </Reveal>
 
         <Reveal delay={0.22}>
           <button
+            type="button"
             className="rf-final-button"
-            onClick={() => {
-              trackEvent('click_cta_final');
-              goTo("/cadastro");
-            }}
+            onClick={() => onOpenForm('final_section_cta')}
           >
-            Começar grátis
+            Quero minha prévia grátis
             <ArrowUpRight size={18} />
           </button>
         </Reveal>
@@ -1638,24 +1200,24 @@ function FinalCTA() {
           <div className="rf-final-note">
             7 dias grátis
             <span />
-            Sem cartão para começar
+            A partir de R$ 17,90/mês
+            <span />
+            Sem cartão
             <span />
             Cancele quando quiser
-            <span />
-            Leva 2 minutos para configurar
           </div>
         </Reveal>
       </div>
 
       <div className="rf-final-number">
-        RAFFROS / 04
+        RAFFROS
       </div>
     </section>
   );
 }
 
 /* =========================================================
-   FAQ
+   FAQ — QUEBRA DAS 8 OBJEÇÕES REAIS
    ========================================================= */
 
 function FAQSection() {
@@ -1673,11 +1235,9 @@ function FAQSection() {
 
           <Reveal delay={0.08}>
             <h2>
-              Dúvidas rápidas
+              Tudo explicado
               <br />
-              antes de
-              <br />
-              começar.
+              sem letra miúda.
             </h2>
           </Reveal>
         </div>
@@ -1692,14 +1252,13 @@ function FAQSection() {
                 delay={index * 0.04}
               >
                 <div
-                  className={`rf-faq-item ${isOpen ? "open" : ""
-                    }`}
+                  className={`rf-faq-item ${isOpen ? "open" : ""}`}
                 >
                   <button
+                    type="button"
+                    aria-expanded={isOpen}
                     onClick={() =>
-                      setActive(
-                        isOpen ? null : index
-                      )
+                      setActive(isOpen ? null : index)
                     }
                   >
                     <span>{faq.question}</span>
@@ -1749,14 +1308,18 @@ function FAQSection() {
 }
 
 /* =========================================================
-   FOOTER
+   RODAPÉ MÍNIMO (SEM DISTRAÇÕES)
    ========================================================= */
 
-function Footer() {
+function Footer({ onOpenForm }: { onOpenForm: (source: string) => void }) {
+  const directWhatsappHref = `https://wa.me/${RAFFROS_ADS_WHATSAPP}?text=${encodeURIComponent(
+    'Oi! Vim pela página da RAFFROS e quero tirar uma dúvida sobre a prévia grátis.'
+  )}`;
+
   return (
     <footer className="rf-footer">
       <div className="rf-container">
-        <div className="rf-footer-top">
+        <div className="rf-footer-top rf-footer-minimal-top">
           <div>
             <a
               href="#inicio"
@@ -1767,71 +1330,93 @@ function Footer() {
             </a>
 
             <p>
-              A operação do seu negócio
+              Agendamento online no Pix e painel de faturamento
               <br />
-              de beleza, finalmente em ordem.
+              para salões, manicures, nail e lash designers.
             </p>
           </div>
 
-          <div className="rf-footer-links">
-            <div>
-              <small>PRODUTO</small>
+          <div className="rf-footer-minimal-actions">
+            <a
+              href={directWhatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackPreviewWhatsAppClick('footer_whatsapp_contact')}
+              className="rf-footer-wa-link"
+            >
+              <MessageCircle size={15} />
+              <span>WhatsApp: {RAFFROS_ADS_WHATSAPP_DISPLAY}</span>
+            </a>
 
-              <a href="#produto">Visão geral</a>
-              <a href="#como-funciona">Como funciona</a>
-              <a href="#gestao">Gestão</a>
-              <a href="#para-quem">Para quem</a>
-            </div>
+            <button
+              type="button"
+              onClick={() => onOpenForm('footer_cta')}
+              className="rf-footer-cta-link"
+            >
+              Quero minha prévia grátis
+            </button>
 
-            <div>
-              <small>EMPRESA</small>
-
-              <a href="#como-funciona">
-                Como funciona
-              </a>
-              <a href="#para-quem">
-                Para quem
-              </a>
-              <a href="#planos">Planos</a>
-              <a href="#faq">Dúvidas</a>
-            </div>
-
-            <div>
-              <small>CONTA</small>
-
-              <button
-                onClick={() => goTo("/login")}
-              >
-                Entrar
-              </button>
-
-              <button
-                onClick={() => {
-                  trackEvent('click_cta_footer');
-                  goTo("/cadastro");
-                }}
-              >
-                Começar grátis
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => goTo("/login")}
+            >
+              Já é cliente? Entrar
+            </button>
           </div>
         </div>
 
         <div className="rf-footer-bottom">
           <span>
-            © {new Date().getFullYear()} Raffros.
-            Todos os direitos reservados.
+            © {new Date().getFullYear()} RAFFROS. Todos os direitos reservados.
           </span>
 
           <div>
-            <a href="#inicio">Privacidade</a>
-            <a href="#inicio">Termos</a>
+            <a href="#faq">Política de Privacidade</a>
+            <a href="#faq">Termos de Uso</a>
           </div>
 
-          <span>BR / PT-BR</span>
+          <span>Suporte 24h · BR</span>
         </div>
       </div>
     </footer>
+  );
+}
+
+/* =========================================================
+   STICKY MOBILE CTA (APÓS ROLAR A PRIMEIRA TELA)
+   ========================================================= */
+
+function MobileStickyCTA({
+  visible,
+  onOpenForm,
+}: {
+  visible: boolean;
+  onOpenForm: (source: string) => void;
+}) {
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          initial={{ y: 96, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 96, opacity: 0 }}
+          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          className="rf-sticky-mobile-cta"
+        >
+          <button
+            type="button"
+            onClick={() => onOpenForm('mobile_sticky_cta')}
+            className="rf-sticky-mobile-btn"
+          >
+            <span>Quero minha prévia grátis</span>
+            <ArrowRight size={17} />
+          </button>
+          <span className="rf-sticky-mobile-note">
+            7 dias grátis · Planos a partir de R$ 17,90/mês · Sem compromisso
+          </span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -1842,12 +1427,42 @@ function Footer() {
 export default function LandingPage() {
   usePageTracking();
   useAttentionTracker();
+
+  const [leadModalOpen, setLeadModalOpen] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [showMobileSticky, setShowMobileSticky] = useState(false);
+
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 100,
     damping: 30,
-    restDelta: 0.001
+    restDelta: 0.001,
   });
+
+  useEffect(() => {
+    trackLandingView();
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const passedHero = window.scrollY > 440;
+      const finalCtaEl = document.getElementById("cta-final");
+      let nearFinalCta = false;
+      if (finalCtaEl) {
+        const rect = finalCtaEl.getBoundingClientRect();
+        nearFinalCta = rect.top < window.innerHeight * 0.88;
+      }
+      setShowMobileSticky(passedHero && !nearFinalCta);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const handleOpenForm = (source: string) => {
+    trackPreviewFormStart(source);
+    setLeadModalOpen(true);
+  };
 
   return (
     <>
@@ -1864,7 +1479,7 @@ export default function LandingPage() {
           zIndex: 999999,
         }}
       />
-      <Header />
+      <Header onOpenForm={handleOpenForm} />
       <style>{`
         /* =====================================================
            RAFFROS DESIGN SYSTEM — STUDIO NOIR & HOT MAGENTA
@@ -7298,29 +6913,636 @@ export default function LandingPage() {
             color: rgba(255,255,255,0.45);
           }
 
+          /* =====================================================
+             EXTENSÕES CRO & APPLE GLASSMORPHISM — STUDIO NOIR & MAGENTA
+             ===================================================== */
+          .rf-header {
+            transition:
+              transform .32s cubic-bezier(.22, 1, .36, 1),
+              background .28s ease,
+              backdrop-filter .28s ease,
+              border-color .28s ease,
+              box-shadow .28s ease !important;
+          }
+          .rf-header.rf-header-hidden {
+            transform: translateY(-110%) !important;
+            pointer-events: none !important;
+          }
+          .rf-header.rf-header-scrolled {
+            background: rgba(18, 18, 22, 0.52) !important;
+            backdrop-filter: saturate(190%) blur(24px) !important;
+            -webkit-backdrop-filter: saturate(190%) blur(24px) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+            box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 8px 32px rgba(0, 0, 0, 0.28) !important;
+          }
+          .rf-header.rf-header-scrolled .rf-logo img,
+          .rf-header .rf-logo img {
+            filter: invert(1) !important;
+          }
+          .rf-header-slim-actions {
+            display: flex !important;
+            align-items: center;
+            gap: 12px;
+          }
+          .rf-header-slim-actions .rf-login,
+          .rf-header.rf-header-scrolled .rf-header-slim-actions .rf-login {
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            padding: 8px 6px;
+            color: rgba(255, 255, 255, 0.86) !important;
+          }
+          .rf-header-slim-actions .rf-login:hover {
+            color: #FF1E8A !important;
+          }
+          .rf-header-slim-actions .rf-header-cta {
+            height: 36px !important;
+            padding: 0 16px !important;
+            font-size: 12px !important;
+            font-weight: 800 !important;
+            background: #FF1E8A !important;
+            color: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
+          }
+
+          .rf-primary-button-lg {
+            height: 52px !important;
+            padding: 0 26px !important;
+            font-size: 14px !important;
+            font-weight: 800 !important;
+            letter-spacing: -0.01em !important;
+          }
+
+          .rf-hero-risk {
+            margin: 14px 0 0 !important;
+            font-size: 12.5px !important;
+            font-weight: 500 !important;
+            line-height: 1.5 !important;
+            color: rgba(255, 255, 255, 0.68) !important;
+          }
+
+          /* Glassmorphism sutil padrão Apple nos cards escuros */
+          main .rf-real-floating-card {
+            background: rgba(22, 22, 28, 0.66) !important;
+            backdrop-filter: saturate(180%) blur(20px) !important;
+            -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+          }
+
+          main .rf-feature-strip > div {
+            background: rgba(255, 255, 255, 0.045) !important;
+            backdrop-filter: saturate(160%) blur(20px) !important;
+            -webkit-backdrop-filter: saturate(160%) blur(20px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.11) !important;
+            border-radius: 22px !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+          }
+
+          main .rf-real-gallery-card {
+            background: rgba(255, 255, 255, 0.04) !important;
+            backdrop-filter: saturate(160%) blur(22px) !important;
+            -webkit-backdrop-filter: saturate(160%) blur(22px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.11) !important;
+            border-radius: 26px !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+          }
+
+          /* Fechamento da seção Dor — Glassmorphism Apple */
+          .rf-problem-closing {
+            margin-top: 44px;
+            padding: 26px 26px;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: saturate(180%) blur(22px);
+            -webkit-backdrop-filter: saturate(180%) blur(22px);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+          }
+          .rf-problem-closing-text {
+            margin: 0 !important;
+            font-size: clamp(18px, 2.4vw, 22px) !important;
+            line-height: 1.35 !important;
+            color: rgba(255, 255, 255, 0.88) !important;
+            max-width: 560px;
+          }
+          .rf-problem-closing-text strong {
+            color: #FFFFFF;
+          }
+
+          /* Comparação direta — Apple Frosted Glass */
+          main .rf-compare {
+            position: relative;
+            padding: 108px 0;
+            background:
+              radial-gradient(circle at 20% 28%, rgba(255, 30, 138, 0.10), transparent 44%),
+              radial-gradient(circle at 82% 72%, rgba(99, 102, 241, 0.08), transparent 46%),
+              #121215 !important;
+            color: #FFFFFF !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+          }
+          .rf-compare-heading {
+            max-width: 680px;
+            margin-bottom: 40px;
+          }
+          main .rf-compare h2 {
+            margin: 18px 0 14px;
+            font-size: clamp(34px, 5vw, 60px);
+            line-height: .96;
+            letter-spacing: -0.055em;
+            font-weight: 730;
+            color: #FFFFFF !important;
+          }
+          main .rf-compare h2 span {
+            color: var(--rf-accent-on-dark) !important;
+          }
+          main .rf-compare .rf-compare-heading p {
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.68) !important;
+          }
+          .rf-compare-table {
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 26px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.045);
+            backdrop-filter: saturate(180%) blur(24px);
+            -webkit-backdrop-filter: saturate(180%) blur(24px);
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+          }
+          .rf-compare-head {
+            display: grid;
+            grid-template-columns: 1fr 1.15fr 1.25fr;
+            gap: 16px;
+            padding: 18px 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+            background: rgba(255, 255, 255, 0.035);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+          }
+          .rf-compare-head-topic {
+            color: rgba(255, 255, 255, 0.55);
+          }
+          .rf-compare-head-old {
+            color: rgba(255, 255, 255, 0.55);
+          }
+          .rf-compare-head-new {
+            color: #FF1E8A;
+          }
+          .rf-compare-row {
+            display: grid;
+            grid-template-columns: 1fr 1.15fr 1.25fr;
+            gap: 16px;
+            padding: 20px 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            align-items: center;
+          }
+          .rf-compare-row:last-child {
+            border-bottom: none;
+          }
+          .rf-compare-topic {
+            font-size: 15px;
+            font-weight: 700;
+            color: #FFFFFF;
+          }
+          .rf-compare-old,
+          .rf-compare-new {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 14px;
+            line-height: 1.45;
+          }
+          .rf-compare-old {
+            color: rgba(255, 255, 255, 0.58);
+          }
+          .rf-compare-new {
+            color: #FFFFFF;
+            font-weight: 600;
+          }
+          .rf-compare-icon-old {
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: rgba(239, 68, 68, 0.14);
+            color: #F87171;
+            margin-top: 1px;
+          }
+          .rf-compare-icon-new {
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: rgba(255, 30, 138, 0.18);
+            color: #FF1E8A;
+            margin-top: 1px;
+          }
+          .rf-compare-cta-wrap,
+          .rf-theme-cta-wrap {
+            margin-top: 34px;
+            display: flex;
+            justify-content: center;
+          }
+
+          /* Oferta única centralizada — Eixo central alinhado, respiro generoso e glassmorphism */
+          main .rf-pricing {
+            background:
+              radial-gradient(circle at 50% 62%, rgba(255, 30, 138, 0.15), transparent 50%),
+              #121215 !important;
+          }
+          main .rf-pricing .rf-pricing-header {
+            max-width: 680px !important;
+            margin: 0 auto 56px !important;
+            text-align: center !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+          }
+          main .rf-pricing .rf-pricing-header h2 {
+            margin: 20px 0 18px !important;
+            line-height: 1.02 !important;
+            letter-spacing: -0.045em !important;
+          }
+          main .rf-pricing .rf-pricing-header p {
+            max-width: 480px !important;
+            font-size: 16px !important;
+            line-height: 1.6 !important;
+          }
+          .rf-pricing-single {
+            max-width: 416px;
+            width: 100%;
+            margin: 0 auto !important;
+          }
+          .rf-pricing-single .rf-price-card.rf-price-featured {
+            min-height: auto !important;
+            border-radius: 28px !important;
+            padding: 34px 30px !important;
+            background: rgba(255, 255, 255, 0.94) !important;
+            backdrop-filter: saturate(180%) blur(24px) !important;
+            -webkit-backdrop-filter: saturate(180%) blur(24px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.72) !important;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+          }
+          .rf-pricing-single .rf-price-badge-inline {
+            position: static !important;
+            display: inline-flex !important;
+            align-self: flex-start;
+            margin-bottom: 18px !important;
+            padding: 6px 12px !important;
+            border-radius: 999px !important;
+            top: auto !important;
+            right: auto !important;
+          }
+          .rf-pricing-single .rf-price-top {
+            gap: 6px !important;
+          }
+          .rf-price-entry-label {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #FF1E8A;
+            margin-top: 22px;
+            margin-bottom: 4px;
+          }
+          .rf-pricing-single .rf-price-value {
+            margin-top: 4px !important;
+          }
+          .rf-pricing-single .rf-price-divider {
+            margin: 24px 0 !important;
+          }
+          .rf-pricing-single .rf-price-features {
+            gap: 14px !important;
+          }
+          .rf-pricing-single .rf-price-button.featured {
+            margin-top: 28px !important;
+            height: 50px !important;
+            border-radius: 999px !important;
+            font-size: 14px !important;
+            font-weight: 800 !important;
+          }
+          .rf-pricing-single .rf-price-foot {
+            margin-top: 14px !important;
+            text-align: center !important;
+            display: block !important;
+          }
+          .rf-final-cta .rf-final-note {
+            font-size: 12px !important;
+            color: rgba(255, 255, 255, 0.72) !important;
+          }
+
+          /* Rodapé mínimo */
+          .rf-footer-minimal-top {
+            display: flex !important;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 28px;
+          }
+          .rf-footer-minimal-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+          }
+          .rf-footer-wa-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #121215 !important;
+          }
+          .rf-footer-cta-link {
+            font-size: 14px !important;
+            font-weight: 800 !important;
+            color: #FF1E8A !important;
+            background: transparent;
+            padding: 0;
+          }
+
+          /* Modal Demonstração 39s — Glassmorphism */
+          .rf-demo-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 1000000;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+          }
+          .rf-demo-dialog {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(18, 18, 22, 0.84);
+            backdrop-filter: saturate(180%) blur(28px);
+            -webkit-backdrop-filter: saturate(180%) blur(28px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+            border-radius: 28px;
+            padding: 22px;
+            color: #FFFFFF;
+            max-height: 90dvh;
+            overflow-y: auto;
+          }
+          .rf-demo-dialog-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+          }
+          .rf-demo-badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #FF1E8A;
+          }
+          .rf-demo-dialog-head h3 {
+            margin: 4px 0 0;
+            font-size: 19px;
+            line-height: 1.25;
+            font-weight: 700;
+            color: #FFFFFF;
+          }
+          .rf-demo-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #FFFFFF;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+          }
+          .rf-demo-video {
+            width: 100%;
+            border-radius: 18px;
+            background: #000;
+            max-height: 460px;
+          }
+          .rf-demo-caption {
+            margin: 8px 0 0;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            text-align: center;
+          }
+          .rf-demo-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+          }
+          .rf-demo-tab {
+            height: 36px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.06);
+            color: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+          }
+          .rf-demo-tab.active {
+            background: #FF1E8A;
+            color: #FFFFFF;
+            border-color: #FF1E8A;
+          }
+          .rf-demo-stage {
+            border-radius: 18px;
+            overflow: hidden;
+            background: #1B1B20;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            max-height: 320px;
+          }
+          .rf-demo-stage img {
+            width: 100%;
+            max-height: 320px;
+            object-fit: contain;
+            display: block;
+          }
+          .rf-demo-slide-text {
+            margin-top: 14px;
+          }
+          .rf-demo-slide-text strong {
+            display: block;
+            font-size: 15px;
+            color: #FFFFFF;
+          }
+          .rf-demo-slide-text p {
+            margin: 4px 0 0;
+            font-size: 13px;
+            line-height: 1.5;
+            color: rgba(255, 255, 255, 0.72);
+          }
+          .rf-demo-cta {
+            margin-top: 18px;
+            width: 100%;
+            height: 50px;
+            border-radius: 999px;
+            background: #FF1E8A;
+            color: #FFFFFF;
+            font-size: 14px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+          }
+
+          /* Sticky CTA Mobile — Dock flutuante Glassmorphism Apple */
+          .rf-sticky-mobile-cta {
+            display: none;
+          }
+          @media (max-width: 768px) {
+            .rf-sticky-mobile-cta {
+              position: fixed;
+              left: 12px;
+              right: 12px;
+              bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+              z-index: 99990;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              gap: 6px;
+              padding: 10px 12px;
+              border-radius: 24px;
+              background: rgba(18, 18, 24, 0.58);
+              backdrop-filter: saturate(190%) blur(24px);
+              -webkit-backdrop-filter: saturate(190%) blur(24px);
+              border: 1px solid rgba(255, 255, 255, 0.14);
+              box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            }
+            .rf-sticky-mobile-btn {
+              width: 100%;
+              height: 48px;
+              border-radius: 999px;
+              background: #FF1E8A;
+              color: #FFFFFF;
+              font-size: 14.5px;
+              font-weight: 800;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              gap: 8px;
+            }
+            .rf-sticky-mobile-note {
+              font-size: 10.5px;
+              color: rgba(255, 255, 255, 0.72);
+              text-align: center;
+            }
+            main .rf-footer {
+              padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            main .rf-hero .rf-primary-button-lg {
+              min-height: 52px !important;
+              height: 52px !important;
+              font-size: 15px !important;
+            }
+            main .rf-compare {
+              padding: 76px 0;
+            }
+            .rf-compare-head {
+              display: none;
+            }
+            .rf-compare-row {
+              grid-template-columns: 1fr;
+              gap: 10px;
+              padding: 18px 18px;
+            }
+            .rf-problem-closing {
+              padding: 22px 18px;
+            }
+            .rf-problem-closing .rf-primary-button-lg {
+              width: 100%;
+              justify-content: center;
+            }
+            main .rf-pricing .rf-pricing-header {
+              margin: 0 auto 38px !important;
+            }
+            .rf-pricing-single {
+              max-width: 336px;
+              margin: 0 auto !important;
+            }
+            .rf-pricing-single .rf-price-card.rf-price-featured {
+              padding: 28px 22px !important;
+              border-radius: 26px !important;
+            }
+            .rf-header-slim-actions .rf-login {
+              font-size: 12px !important;
+              padding: 6px 4px;
+            }
+            .rf-header-slim-actions .rf-header-cta {
+              height: 34px !important;
+              padding: 0 13px !important;
+              font-size: 11.5px !important;
+            }
+          }
+
       `}</style>
 
       <main>
-        <Hero />
+        <Hero
+          onOpenForm={handleOpenForm}
+          onOpenDemo={() => setDemoModalOpen(true)}
+        />
 
-        <ProblemSection />
+        <ProblemSection onOpenForm={handleOpenForm} />
 
         <BookingSection />
 
+        <ComparisonSection onOpenForm={handleOpenForm} />
+
         <DashboardSection />
 
-        <PhilosophySection />
+        <RealProductGallery />
 
-        <PaymentRealSection />
-
-        <PricingSection />
+        <PricingSection onOpenForm={handleOpenForm} />
 
         <FAQSection />
 
-        <FinalCTA />
+        <FinalCTA onOpenForm={handleOpenForm} />
 
-        <Footer />
+        <Footer onOpenForm={handleOpenForm} />
       </main>
+
+      <MobileStickyCTA
+        visible={showMobileSticky && !leadModalOpen && !demoModalOpen}
+        onOpenForm={handleOpenForm}
+      />
+
+      <PreviewLeadModal
+        isOpen={leadModalOpen}
+        onClose={() => setLeadModalOpen(false)}
+      />
+
+      <DemoPreviewModal
+        isOpen={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        onOpenForm={handleOpenForm}
+      />
     </>
   );
 }
