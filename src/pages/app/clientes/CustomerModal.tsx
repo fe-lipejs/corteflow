@@ -6,6 +6,7 @@ import { ptBR } from 'date-fns/locale';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../integrations/supabase/client';
 import { formatBookingServicesLabel } from '../../../lib/bookingServices';
+import { useLockBodyScroll } from '../../../hooks/useLockBodyScroll';
 
 interface CustomerModalProps {
   customer: any;
@@ -15,6 +16,7 @@ interface CustomerModalProps {
 
 export function CustomerModal({ customer, onClose, tenantId }: CustomerModalProps) {
   const { theme } = useTheme();
+  useLockBodyScroll(true);
 
   const isLight =
     theme.id === 'elegant' ||
@@ -122,11 +124,14 @@ export function CustomerModal({ customer, onClose, tenantId }: CustomerModalProp
               Detalhes e histórico de agendamentos
             </p>
           </div>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full transition-colors hover:bg-black/5 cursor-pointer"
+            aria-label="Fechar"
+            className="liquid-glass-close w-9 h-9 shrink-0"
+            style={{ color: isLight ? '#0F172A' : theme.textPrimary }}
           >
-            <X className="w-5 h-5" style={{ color: isLight ? '#475569' : theme.textSecondary }} />
+            <X className="w-4 h-4 stroke-[2.4]" />
           </button>
         </div>
 

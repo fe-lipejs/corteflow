@@ -17,7 +17,7 @@ if (typeof window !== 'undefined') {
   if (isIOS) {
     document.documentElement.style.setProperty(
       '--app-safe-top',
-      isStandalone ? 'max(env(safe-area-inset-top, 0px), 48px)' : 'max(env(safe-area-inset-top, 0px), 44px)'
+      isStandalone ? 'max(env(safe-area-inset-top, 0px), 66px)' : 'max(env(safe-area-inset-top, 0px), 64px)'
     );
   }
 }

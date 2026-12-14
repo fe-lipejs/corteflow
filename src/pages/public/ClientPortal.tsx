@@ -27,6 +27,7 @@ import toast from 'react-hot-toast';
 import { getTenantPublicUrl } from '../../lib/tenantUrl';
 import { useTenantPortalTheme } from '../../hooks/useTenantPortalTheme';
 import { PortalLoadingScreen } from '../../components/public/PortalLoadingScreen';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 
 const formatDuration = (minutes: number | null | undefined): string => {
   if (!minutes || minutes <= 0) return '';
@@ -113,6 +114,8 @@ export default function ClientPortal() {
   const [rescheduleBooking, setRescheduleBooking] = useState<any>(null);
   const [newDate, setNewDate] = useState<Date | null>(null);
   const [newTime, setNewTime] = useState<string>('');
+
+  useLockBodyScroll(Boolean(bookingToCancel || rescheduleBooking));
 
   // Auto-login em modo demonstração
   useEffect(() => {
@@ -1181,8 +1184,14 @@ export default function ClientPortal() {
                     : ''}
                 </p>
               </div>
-              <button onClick={() => setRescheduleBooking(null)} className="p-2 rounded-full hover:bg-black/5 shrink-0" style={{ color: theme.textPrimary }}>
-                <X className="w-5 h-5" />
+              <button
+                type="button"
+                onClick={() => setRescheduleBooking(null)}
+                aria-label="Fechar"
+                className="liquid-glass-close w-9 h-9 shrink-0"
+                style={{ color: theme.textPrimary }}
+              >
+                <X className="w-4 h-4 stroke-[2.4]" />
               </button>
             </div>
             

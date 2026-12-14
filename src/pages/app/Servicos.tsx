@@ -16,6 +16,7 @@ import { UpgradeModal } from '../../components/UpgradeModal';
 import { CategoriesManagerModal } from './servicos/CategoriesManagerModal';
 import { useCategories } from '../../hooks/useCategories';
 import { CardSkeleton, Skeleton } from '../../components/ui/Skeleton';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 import toast from 'react-hot-toast';
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 });
 
@@ -42,6 +43,7 @@ export default function Servicos() {
   const [categoryFilter, setCategoryFilter] = useState('Todos');
   const [categoriesManagerOpen, setCategoriesManagerOpen] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  useLockBodyScroll(Boolean(deletingService || deletingProduct));
 
   // Data
   const { categories, isLoading: loadingCategories } = useCategories(tenantId || null);

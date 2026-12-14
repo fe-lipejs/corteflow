@@ -360,10 +360,11 @@ export default function AvailabilityBlockModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-8 h-8 rounded-full flex items-center justify-center transition-opacity hover:opacity-75 cursor-pointer"
-                style={{ color: theme.textSecondary }}
+                aria-label="Fechar"
+                className="liquid-glass-close w-9 h-9 shrink-0"
+                style={{ color: theme.textPrimary }}
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4 stroke-[2.4]" />
               </button>
             </div>
           </div>

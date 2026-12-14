@@ -110,10 +110,11 @@ export default function KpiListModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 cursor-pointer shrink-0"
-            style={{ color: 'var(--theme-text-secondary)' }}
+            aria-label="Fechar"
+            className="liquid-glass-close w-9 h-9 shrink-0"
+            style={{ color: 'var(--theme-text-primary)' }}
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4 stroke-[2.4]" />
           </button>
         </div>
 

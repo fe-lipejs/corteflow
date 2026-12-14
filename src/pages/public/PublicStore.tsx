@@ -780,7 +780,7 @@ export default function PublicStore() {
       showInfoModal ||
       showInfoSheet ||
       showMapModal ||
-      showAddServicePicker
+      (showAddServicePicker && step === 4 && allowMultipleServices)
     )
   );
   const [mapZoom, setMapZoom] = useState(16);

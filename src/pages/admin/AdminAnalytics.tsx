@@ -171,7 +171,7 @@ export default function AdminAnalytics() {
       let leadsQuery = supabase
         .from('cliente_captacao')
         .select('id', { count: 'exact', head: true })
-        .eq('source_type', 'landing_preview');
+        .or('source_type.eq.landing_preview,channel.ilike.%Prévia%');
 
       if (startIso) {
         query = query.gte('created_at', startIso);

@@ -950,7 +950,7 @@ export default function AdminCaptacao() {
                                   onClick={() =>
                                     openWhatsApp(
                                       lead.whatsapp,
-                                      lead.source_type === 'landing_preview'
+                                      (lead.source_type === 'landing_preview' || (lead.channel || '').toLowerCase().includes('prévia'))
                                         ? `Oi! Tudo bem? Vi seu pedido de prévia grátis da RAFFROS para o *${lead.business_name}*. Vou montar sua página com as suas cores para você testar os 7 dias grátis!`
                                         : 'Oi, [Nome]! Vi seu trabalho no Instagram e achei incrível. Você tem 1 minuto?'
                                     )

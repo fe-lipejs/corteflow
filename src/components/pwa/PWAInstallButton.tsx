@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Download, Smartphone, Share2, PlusSquare, X, ShieldCheck } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 
 interface PWAInstallButtonProps {
   storeName?: string;
@@ -24,6 +25,7 @@ export function PWAInstallButton({
 }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
   const [showModal, setShowModal] = useState(false);
+  useLockBodyScroll(showModal);
 
   // Se o aplicativo já estiver instalado no dispositivo (Android/iPhone em modo standalone), não exibe botão/banner desnecessário
   if (isInstalled) {
@@ -196,11 +198,12 @@ export function PWAInstallButton({
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setShowModal(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
-                  style={{ color: isDark ? '#FFFFFF' : '#0F172A' }}
+                  aria-label="Fechar"
+                  className={`${isDark ? 'liquid-glass-close-dark text-white' : 'liquid-glass-close text-slate-900'} w-9 h-9 shrink-0`}
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 stroke-[2.4]" />
                 </button>
               </div>
 

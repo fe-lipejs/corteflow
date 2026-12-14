@@ -257,7 +257,7 @@ export default function AdminLayout() {
       <main
         className="app-main-content flex-1 min-w-0 max-w-full overflow-x-hidden w-full min-h-screen md:ml-[270px] flex flex-col md:pt-4 md:pr-4 md:pb-4 transition-all"
         style={{
-          paddingTop: 'calc(4rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          paddingTop: 'calc(5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div className="flex-1 min-h-0 bg-[#0B0B0F]/70 backdrop-blur-3xl md:rounded-3xl border border-transparent md:border-white/10 shadow-2xl overflow-hidden flex flex-col relative">
