@@ -51,10 +51,14 @@ export function getDeviceType(): 'mobile' | 'desktop' | 'tablet' {
   return 'desktop';
 }
 
-// Detect browser
+// Detect browser (including Instagram / WhatsApp / TikTok in-app webviews)
 export function getBrowser(): string {
   if (typeof navigator === 'undefined') return 'Outro';
   const ua = navigator.userAgent;
+  if (/Instagram/i.test(ua)) return 'Instagram App';
+  if (/WhatsApp/i.test(ua)) return 'WhatsApp App';
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'Facebook App';
+  if (/TikTok|Bytedance/i.test(ua)) return 'TikTok App';
   if (ua.includes('Firefox')) return 'Firefox';
   if (ua.includes('SamsungBrowser')) return 'Samsung Internet';
   if (ua.includes('Opera') || ua.includes('OPR')) return 'Opera';
@@ -73,7 +77,6 @@ export function getOS(): string {
   if (/Android/i.test(ua)) return 'Android';
   if (/Win/i.test(ua)) return 'Windows';
   if (/Mac/i.test(ua)) {
-    // iPadOS 13+ reports MacIntel with touch points
     if (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1) {
       return 'iOS';
     }
@@ -83,18 +86,136 @@ export function getOS(): string {
   return 'Outro';
 }
 
-// Parse UTM parameters from URL
-function getUTMParams() {
+// Parse UTM parameters from URL (persisted across session)
+const SESSION_UTM_KEY = 'cf_session_utms_v1';
+const SESSION_ORIGIN_KEY = 'cf_session_origin_v1';
+
+function getUTMParams(): {
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
+  fbclid?: string;
+  gclid?: string;
+  ttclid?: string;
+} {
+  if (typeof window === 'undefined') return {};
+  let stored: Record<string, string | undefined> = {};
+  try {
+    const raw = sessionStorage.getItem(SESSION_UTM_KEY);
+    if (raw) stored = JSON.parse(raw);
+  } catch {
+    stored = {};
+  }
+
   try {
     const params = new URLSearchParams(window.location.search);
-    return {
-      utm_source: params.get('utm_source') || undefined,
-      utm_medium: params.get('utm_medium') || undefined,
-      utm_campaign: params.get('utm_campaign') || undefined,
+    const merged = {
+      utm_source: params.get('utm_source') || stored.utm_source || undefined,
+      utm_medium: params.get('utm_medium') || stored.utm_medium || undefined,
+      utm_campaign: params.get('utm_campaign') || stored.utm_campaign || undefined,
+      fbclid: params.get('fbclid') || stored.fbclid || undefined,
+      gclid: params.get('gclid') || stored.gclid || undefined,
+      ttclid: params.get('ttclid') || stored.ttclid || undefined,
     };
+    sessionStorage.setItem(SESSION_UTM_KEY, JSON.stringify(merged));
+    return merged;
   } catch {
-    return {};
+    return stored;
   }
+}
+
+/**
+ * Detecta com precisão de onde veio o visitante (Instagram Bio/Ads/App, WhatsApp, Facebook/Meta, TikTok, Google, Direto).
+ * Persiste na sessão para não perder a atribuição durante a navegação.
+ */
+export function detectTrafficOrigin(): string {
+  if (typeof window === 'undefined') return 'Direto';
+
+  try {
+    const cached = sessionStorage.getItem(SESSION_ORIGIN_KEY);
+    const params = new URLSearchParams(window.location.search);
+    const hasFreshQuery =
+      params.has('utm_source') || params.has('fbclid') || params.has('gclid') || params.has('ttclid');
+    if (cached && !hasFreshQuery) {
+      return cached;
+    }
+  } catch {
+    // ignore storage restriction
+  }
+
+  const utm = getUTMParams();
+  const utmSrc = (utm.utm_source || '').toLowerCase();
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const ref = (typeof document !== 'undefined' ? document.referrer : '').toLowerCase();
+
+  let origin = 'Direto';
+
+  if (
+    utmSrc === 'ig' ||
+    utmSrc.includes('instagram') ||
+    utmSrc.includes('insta') ||
+    /Instagram/i.test(ua) ||
+    ref.includes('instagram.com')
+  ) {
+    origin = 'Instagram';
+  } else if (
+    utmSrc === 'wa' ||
+    utmSrc === 'wpp' ||
+    utmSrc.includes('whatsapp') ||
+    /WhatsApp/i.test(ua) ||
+    ref.includes('whatsapp.com') ||
+    ref.includes('wa.me')
+  ) {
+    origin = 'WhatsApp';
+  } else if (
+    utmSrc === 'fb' ||
+    utmSrc.includes('facebook') ||
+    utmSrc.includes('meta') ||
+    /FBAN|FBAV|FB_IAB/i.test(ua) ||
+    ref.includes('facebook.com') ||
+    ref.includes('fb.com')
+  ) {
+    origin = 'Facebook / Meta';
+  } else if (
+    utmSrc === 'tt' ||
+    utmSrc.includes('tiktok') ||
+    Boolean(utm.ttclid) ||
+    /TikTok|Bytedance/i.test(ua) ||
+    ref.includes('tiktok.com')
+  ) {
+    origin = 'TikTok';
+  } else if (
+    utmSrc.includes('google') ||
+    utmSrc.includes('gads') ||
+    Boolean(utm.gclid) ||
+    ref.includes('google.')
+  ) {
+    origin = 'Google';
+  } else if (utmSrc.includes('youtube') || utmSrc === 'yt' || ref.includes('youtube.com') || ref.includes('youtu.be')) {
+    origin = 'YouTube';
+  } else if (Boolean(utm.fbclid)) {
+    origin = 'Instagram';
+  } else if (utmSrc) {
+    origin = utm.utm_source || 'Outros';
+  } else if (ref) {
+    try {
+      const refHost = new URL(ref).hostname.toLowerCase();
+      const curHost = window.location.hostname.toLowerCase();
+      if (refHost && refHost !== curHost && refHost !== 'localhost' && refHost !== '127.0.0.1') {
+        origin = refHost.replace(/^www\./, '');
+      }
+    } catch {
+      origin = 'Direto';
+    }
+  }
+
+  try {
+    sessionStorage.setItem(SESSION_ORIGIN_KEY, origin);
+  } catch {
+    // ignore
+  }
+
+  return origin;
 }
 
 // Sanitize metadata to guarantee LGPD compliance (strip any accidental PII keys)
@@ -184,6 +305,11 @@ export async function trackEvent(eventName: string, options: TrackEventOptions =
       dedupeWindowMs = eventType === 'page_view' ? 1800 : 350,
     } = options;
 
+    // Do not record Super Admin /platform activity as marketing traffic
+    if (!tenantId && pagePath.startsWith('/platform')) {
+      return;
+    }
+
     const sessionScope = tenantId ? `${source}_${tenantId}` : source;
     const session_id = getAnalyticsSessionId(sessionScope);
 
@@ -197,19 +323,28 @@ export async function trackEvent(eventName: string, options: TrackEventOptions =
     recentEventTimestamps.set(dedupeKey, now);
 
     const utm = getUTMParams();
+    const trafficOrigin = detectTrafficOrigin();
     const visitor_id = getVisitorId();
     const device_type = getDeviceType();
     const browser = getBrowser();
     const os = getOS();
     const screen_resolution = `${window.screen.width}x${window.screen.height}`;
-    let referrer = 'Direto';
+    let referrer = trafficOrigin;
     try {
       if (document.referrer) {
-        referrer = new URL(document.referrer, window.location.origin).hostname || 'Direto';
+        const refHost = new URL(document.referrer, window.location.origin).hostname;
+        if (refHost && refHost !== window.location.hostname) {
+          referrer = refHost;
+        }
       }
     } catch {
-      referrer = 'Direto';
+      referrer = trafficOrigin;
     }
+
+    const enrichedMeta = sanitizeMetadata({
+      ...metadata,
+      traffic_origin: trafficOrigin,
+    });
 
     const payload: Record<string, any> = {
       visitor_id,
@@ -220,14 +355,14 @@ export async function trackEvent(eventName: string, options: TrackEventOptions =
       page_path: pagePath,
       page_title: pageTitle,
       referrer,
-      utm_source: utm.utm_source,
-      utm_medium: utm.utm_medium,
-      utm_campaign: utm.utm_campaign,
+      utm_source: utm.utm_source || (trafficOrigin !== 'Direto' ? trafficOrigin : null),
+      utm_medium: utm.utm_medium || null,
+      utm_campaign: utm.utm_campaign || null,
       device_type,
       browser,
       os,
       screen_resolution,
-      metadata: sanitizeMetadata(metadata),
+      metadata: enrichedMeta,
       tenant_id: tenantId || null,
       user_id: userId || null,
       user_role: userRole || null,
@@ -238,13 +373,11 @@ export async function trackEvent(eventName: string, options: TrackEventOptions =
       created_at: new Date().toISOString(),
     };
 
-    // Non-blocking fire-and-forget insert
     supabase
       .from('analytics_events')
       .insert(payload)
       .then(({ error }) => {
         if (error) {
-          // Silently ignore in production so UX is never disrupted
           console.debug('[Raffros Analytics]', error.message);
         }
       });

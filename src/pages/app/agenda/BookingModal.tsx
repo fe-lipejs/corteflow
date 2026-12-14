@@ -649,11 +649,13 @@ export default function BookingModal({
               </p>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-black/10 shrink-0 cursor-pointer"
-              style={{ color: 'var(--theme-text-secondary)' }}
+              aria-label="Fechar"
+              className="liquid-glass-close w-9 h-9 shrink-0"
+              style={{ color: 'var(--theme-text-primary)' }}
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4 stroke-[2.4]" />
             </button>
           </div>
           {/* Step indicator */}
@@ -1539,10 +1541,10 @@ export default function BookingModal({
                   setAddServiceFeedback(null);
                 }}
                 aria-label="Fechar"
-                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors hover:bg-black/10 cursor-pointer"
-                style={{ color: 'var(--theme-text-secondary)' }}
+                className="liquid-glass-close w-9 h-9 shrink-0"
+                style={{ color: 'var(--theme-text-primary)' }}
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 stroke-[2.4]" />
               </button>
             </div>
 

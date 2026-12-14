@@ -312,11 +312,13 @@ export default function BookingDetailSheet({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center transition-colors hover:bg-white/10"
-            style={{ color: 'var(--theme-text-secondary)' }}
+            aria-label="Fechar"
+            className="liquid-glass-close w-9 h-9 shrink-0"
+            style={{ color: 'var(--theme-text-primary)' }}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 stroke-[2.4]" />
           </button>
         </div>
 

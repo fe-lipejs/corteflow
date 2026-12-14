@@ -88,6 +88,9 @@
   --glass-backdrop-strong: saturate(195%) blur(30px) brightness(1.06);
   --glass-input-bg: rgba(255, 255, 255, 0.76);
   --glass-pill-bg: rgba(255, 255, 255, 0.78);
+  --glass-close-bg: radial-gradient(125% 125% at 28% 20%, rgba(255, 255, 255, 0.99) 0%, rgba(255, 255, 255, 0.62) 54%, rgba(241, 245, 249, 0.88) 100%);
+  --glass-close-border: rgba(15, 23, 42, 0.10);
+  --glass-close-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 1), inset 1px 0 1.5px rgba(255, 255, 255, 0.92), inset 0 -1.5px 2px rgba(15, 23, 42, 0.08), 0 6px 14px -4px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
   --glass-overlay-scrim: rgba(15, 23, 42, 0.12);
   --glass-blur: 24px;
   --glass-blur-strong: 30px;
@@ -275,6 +278,54 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   border: 1px solid var(--glass-border, var(--theme-border));
   box-shadow: var(--glass-specular), var(--glass-shadow);
   border-radius: 9999px;
+}
+
+/* Botão circular 3D realista em Liquid Glass (X de fechar, voltar e hambúrguer estilo iOS 26) */
+.liquid-glass-close {
+  background: var(--glass-close-bg);
+  backdrop-filter: saturate(205%) blur(20px) brightness(1.06);
+  -webkit-backdrop-filter: saturate(205%) blur(20px) brightness(1.06);
+  border: 1px solid var(--glass-close-border);
+  box-shadow: var(--glass-close-shadow);
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.liquid-glass-close:hover {
+  filter: brightness(1.04);
+  transform: scale(1.04);
+}
+
+.liquid-glass-close:active {
+  transform: scale(0.93);
+}
+
+/* Variante escura fixa para modais com tema sempre escuro (Landing Page / Super Admin) */
+.liquid-glass-close-dark {
+  background: radial-gradient(125% 125% at 28% 20%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.15) 100%) !important;
+  backdrop-filter: saturate(210%) blur(20px) brightness(1.12) !important;
+  -webkit-backdrop-filter: saturate(210%) blur(20px) brightness(1.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.45), inset 1px 0 1px rgba(255, 255, 255, 0.22), inset 0 -1.5px 2px rgba(0, 0, 0, 0.50), 0 8px 18px -4px rgba(0, 0, 0, 0.55) !important;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+}
+
+.liquid-glass-close-dark:hover {
+  filter: brightness(1.08);
+  transform: scale(1.04);
+}
+
+.liquid-glass-close-dark:active {
+  transform: scale(0.93);
 }
 
 /* ─── Themed Inputs ────────────────────────────────────────────────────────── */
@@ -527,17 +578,18 @@ input[type="time"].themed-input {
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* No iPhone (Safari, WebView do Instagram/WhatsApp ou PWA instalado), garante que
-   o cabeçalho e o botão hambúrguer nunca fiquem na zona morta dos ícones de hora, Wi-Fi e bateria */
+/* No iPhone (Safari, WebView do Instagram/WhatsApp ou PWA instalado, especialmente iOS 26+),
+   garante folga abaixo da Dynamic Island + faixa de blur superior do sistema para que o cabeçalho,
+   o menu hambúrguer e o botão X de fechar nunca fiquem na zona morta não-clicável */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 768px) {
     :root {
-      --app-safe-top: max(env(safe-area-inset-top, 0px), 44px);
+      --app-safe-top: max(env(safe-area-inset-top, 0px), 56px);
     }
   }
   @media (display-mode: standalone) {
     :root {
-      --app-safe-top: max(env(safe-area-inset-top, 0px), 48px);
+      --app-safe-top: max(env(safe-area-inset-top, 0px), 59px);
     }
   }
 }

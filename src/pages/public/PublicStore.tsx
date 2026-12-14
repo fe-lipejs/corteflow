@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useTenantSlug } from "../../hooks/useTenantSlug";
+import { useLockBodyScroll } from "../../hooks/useLockBodyScroll";
 import { getTenantPortalUrl, getTenantPublicUrl, getTenantSuccessUrl } from "../../lib/tenantUrl";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -770,6 +771,18 @@ export default function PublicStore() {
   const [bookingCode, setBookingCode] = useState<string | null>(null);
   const [showInfoSheet, setShowInfoSheet] = useState(false);
   const [showMapModal, setShowMapModal] = useState(false);
+
+  // Bloqueia o scroll da página de fundo enquanto qualquer popup/sheet da loja pública estiver aberto
+  useLockBodyScroll(
+    Boolean(
+      showModeSelectionFor ||
+      inspectingService ||
+      showInfoModal ||
+      showInfoSheet ||
+      showMapModal ||
+      showAddServicePicker
+    )
+  );
   const [mapZoom, setMapZoom] = useState(16);
   const [hasScrolledDates, setHasScrolledDates] = useState(false);
   const [visibleDaysLimit, setVisibleDaysLimit] = useState(INITIAL_CAROUSEL_DAYS_CAP);
@@ -2469,10 +2482,13 @@ export default function PublicStore() {
                       Onde será o atendimento?
                     </h3>
                     <button
+                      type="button"
                       onClick={() => setShowModeSelectionFor(null)}
-                      className="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                      aria-label="Fechar"
+                      className="liquid-glass-close w-9 h-9 shrink-0"
+                      style={{ color: theme.textPrimary }}
                     >
-                      <X className="w-5 h-5" style={{ color: theme.textSecondary }} />
+                      <X className="w-4 h-4 stroke-[2.4]" />
                     </button>
                   </div>
                   <p className="text-sm mb-6" style={{ color: theme.textSecondary }}>
@@ -2570,14 +2586,14 @@ export default function PublicStore() {
                       }}
                     />
 
-                    {/* Close Button X (floating on image) */}
+                    {/* Close Button X (floating on image — 3D Liquid Glass) */}
                     <button
                       type="button"
                       onClick={() => setInspectingService(null)}
-                      className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center backdrop-blur-md transition-all shadow-md cursor-pointer z-10"
+                      className="liquid-glass-close-dark absolute top-3.5 right-3.5 w-9 h-9 text-white z-10"
                       aria-label="Fechar"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4 stroke-[2.4]" />
                     </button>
 
                     {/* Tags over image */}
@@ -2645,11 +2661,11 @@ export default function PublicStore() {
                     <button
                       type="button"
                       onClick={() => setInspectingService(null)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-                      style={{ background: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9", color: theme.textPrimary }}
+                      className="liquid-glass-close w-9 h-9 shrink-0"
+                      style={{ color: theme.textPrimary }}
                       aria-label="Fechar"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4 stroke-[2.4]" />
                     </button>
                   </div>
                 )}
@@ -2828,11 +2844,13 @@ export default function PublicStore() {
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setShowMapModal(false)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center border transition-all hover:opacity-80 active:scale-95 cursor-pointer"
-                    style={{ borderColor: cardBorderColor, color: theme.textMuted }}
+                    aria-label="Fechar"
+                    className="liquid-glass-close w-9 h-9 shrink-0"
+                    style={{ color: theme.textPrimary }}
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4 stroke-[2.4]" />
                   </button>
                 </div>
 
@@ -3002,8 +3020,14 @@ export default function PublicStore() {
                       {storeAddress}
                     </p>
                   </div>
-                  <button onClick={() => setShowInfoSheet(false)} className="p-2 rounded-full" style={{ color: theme.textMuted }}>
-                    <X className="w-4 h-4" />
+                  <button
+                    type="button"
+                    onClick={() => setShowInfoSheet(false)}
+                    aria-label="Fechar"
+                    className="liquid-glass-close w-8 h-8 shrink-0"
+                    style={{ color: theme.textPrimary }}
+                  >
+                    <X className="w-4 h-4 stroke-[2.4]" />
                   </button>
                 </div>
 
@@ -3430,16 +3454,14 @@ export default function PublicStore() {
               >
                 <motion.button
                   whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                  whileTap={{ scale: 0.94 }}
                   onClick={handleBack}
-                  className="w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer"
+                  className="liquid-glass-close w-9 h-9 shrink-0"
                   style={{
-                    borderColor: cardBorderColor,
-                    background: cardBackground,
                     color: theme.textPrimary,
                   }}
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-4 h-4 stroke-[2.4]" />
                 </motion.button>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: accent }}>
@@ -5478,13 +5500,12 @@ export default function PublicStore() {
                     setAddServiceFeedback(null);
                   }}
                   aria-label="Fechar"
-                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-opacity hover:opacity-80 cursor-pointer"
+                  className="liquid-glass-close w-9 h-9 shrink-0"
                   style={{
-                    background: isDark ? "rgba(255,255,255,0.08)" : "rgba(15, 23, 42, 0.06)",
                     color: theme.textPrimary,
                   }}
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 stroke-[2.4]" />
                 </button>
               </div>
 
@@ -5716,11 +5737,13 @@ export default function PublicStore() {
                   Informações
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setShowInfoModal(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-                  style={{ background: isDark ? "rgba(255,255,255,0.08)" : "rgba(15, 23, 42, 0.06)", color: theme.textPrimary }}
+                  aria-label="Fechar"
+                  className="liquid-glass-close w-9 h-9 shrink-0"
+                  style={{ color: theme.textPrimary }}
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 stroke-[2.4]" />
                 </button>
               </div>
 

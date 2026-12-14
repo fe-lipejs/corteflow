@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 
 interface ModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ interface ModalProps {
 
 export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = 'xl', footer }: ModalProps) {
   const { theme } = useTheme();
+  useLockBodyScroll(isOpen);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -22,11 +24,9 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
     };
     if (isOpen) {
       window.addEventListener('keydown', handler);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handler);
-      document.body.style.overflow = 'auto';
     };
   }, [isOpen, onClose]);
 
@@ -78,15 +78,13 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
                 {subtitle && <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>{subtitle}</p>}
               </div>
               <button
+                type="button"
                 onClick={onClose}
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-all hover:opacity-80 active:scale-95 shrink-0 ml-4 cursor-pointer"
-                style={{
-                  color: theme.textSecondary,
-                  background: 'var(--glass-pill-bg, var(--theme-input-bg))',
-                  border: '1px solid var(--glass-border-subtle, var(--theme-border))',
-                }}
+                aria-label="Fechar"
+                className="liquid-glass-close w-9 h-9 shrink-0 ml-4"
+                style={{ color: theme.textPrimary }}
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4 stroke-[2.4]" />
               </button>
             </div>
 

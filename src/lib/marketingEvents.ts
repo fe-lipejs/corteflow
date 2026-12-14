@@ -1,4 +1,4 @@
-import { trackEvent } from './analytics';
+import { detectTrafficOrigin, trackEvent } from './analytics';
 
 export const RAFFROS_ADS_WHATSAPP = '5527992024518';
 export const RAFFROS_ADS_WHATSAPP_DISPLAY = '(27) 99202-4518';
@@ -13,6 +13,7 @@ export interface CapturedUTMs {
   gclid?: string;
   referrer?: string;
   landing_url?: string;
+  traffic_origin?: string;
 }
 
 const UTM_STORAGE_KEY = 'rf_marketing_utms_v1';
@@ -25,8 +26,8 @@ declare global {
 }
 
 /**
- * Captura e persiste os parâmetros UTM da URL na primeira entrada da sessão,
- * garantindo que a origem do anúncio não se perca ao rolar ou abrir o formulário.
+ * Captura e persiste os parâmetros UTM e a origem real (Instagram, WhatsApp, Meta, Google, etc.)
+ * na primeira entrada da sessão.
  */
 export function captureAndPersistUTMs(): CapturedUTMs {
   if (typeof window === 'undefined') return {};
@@ -41,6 +42,7 @@ export function captureAndPersistUTMs(): CapturedUTMs {
 
   try {
     const params = new URLSearchParams(window.location.search);
+    const origin = detectTrafficOrigin();
     const fresh: CapturedUTMs = {
       utm_source: params.get('utm_source') || stored.utm_source || undefined,
       utm_medium: params.get('utm_medium') || stored.utm_medium || undefined,
@@ -51,6 +53,7 @@ export function captureAndPersistUTMs(): CapturedUTMs {
       gclid: params.get('gclid') || stored.gclid || undefined,
       referrer: stored.referrer || document.referrer || undefined,
       landing_url: stored.landing_url || window.location.href,
+      traffic_origin: stored.traffic_origin || origin,
     };
 
     sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(fresh));
@@ -64,7 +67,13 @@ export function getStoredUTMs(): CapturedUTMs {
   if (typeof window === 'undefined') return {};
   try {
     const raw = sessionStorage.getItem(UTM_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        ...parsed,
+        traffic_origin: parsed.traffic_origin || detectTrafficOrigin(),
+      };
+    }
   } catch {
     // ignore storage errors in restricted webviews
   }
@@ -73,7 +82,6 @@ export function getStoredUTMs(): CapturedUTMs {
 
 function fireMetaPixel(eventName: string, params?: Record<string, any>) {
   try {
-    // Para ativar o Meta Pixel, descomente o script do Pixel em index.html com seu PIXEL_ID.
     if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
       if (params) {
         window.fbq('track', eventName, params);
@@ -88,7 +96,6 @@ function fireMetaPixel(eventName: string, params?: Record<string, any>) {
 
 function fireGoogleAnalytics(eventName: string, params?: Record<string, any>) {
   try {
-    // Para ativar o Google Analytics 4, descomente o script gtag em index.html com seu MEASUREMENT_ID.
     if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
       window.gtag('event', eventName, params || {});
     }
@@ -102,14 +109,17 @@ function fireGoogleAnalytics(eventName: string, params?: Record<string, any>) {
  */
 export function trackLandingView() {
   const utms = captureAndPersistUTMs();
+  const origin = utms.traffic_origin || detectTrafficOrigin();
 
   trackEvent('landing_view_content', {
     eventType: 'page_view',
     source: 'marketing',
+    stepName: 'hero',
     metadata: {
       offer: 'previa_gratis_7_dias',
       entry_price: 17.9,
-      utm_source: utms.utm_source || 'direct',
+      traffic_origin: origin,
+      utm_source: utms.utm_source || origin,
       utm_campaign: utms.utm_campaign || 'none',
     },
     dedupeWindowMs: 5000,
@@ -167,11 +177,46 @@ export function trackPreviewFormStep(stepNumber: number, stepKey: string, segmen
     eventType: 'click',
     source: 'marketing',
     stepName: stepKey,
+    elementId: `form_step_${stepNumber}`,
     metadata: {
       step: stepNumber,
       segment: segment || undefined,
     },
     dedupeWindowMs: 300,
+  });
+}
+
+/**
+ * Rastreia desistência dentro do modal de prévia (mostra em qual passo fechou).
+ */
+export function trackPreviewFormAbandon(stepNumber: number, segment?: string) {
+  trackEvent('landing_preview_form_abandon', {
+    eventType: 'click',
+    source: 'marketing',
+    stepName: `abandon_step_${stepNumber}`,
+    elementId: `form_abandon_step_${stepNumber}`,
+    metadata: {
+      abandoned_at_step: stepNumber,
+      segment: segment || undefined,
+    },
+    dedupeWindowMs: 600,
+  });
+}
+
+/**
+ * Rastreia cliques em elementos de interesse na Landing Page (FAQ, Vídeo Demo, Entrar, etc.)
+ */
+export function trackLandingInteraction(elementId: string, label: string, section?: string) {
+  trackEvent('landing_element_click', {
+    eventType: 'click',
+    source: 'marketing',
+    stepName: section || undefined,
+    elementId,
+    metadata: {
+      label,
+      section: section || undefined,
+    },
+    dedupeWindowMs: 400,
   });
 }
 
@@ -183,6 +228,7 @@ export function trackPreviewLeadSubmitted(segment: string) {
     eventType: 'conversion',
     source: 'marketing',
     stepName: 'lead_submitted',
+    elementId: 'form_submit_lead',
     metadata: {
       segment,
       offer: 'previa_gratis_7_dias',

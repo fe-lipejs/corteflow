@@ -16,6 +16,7 @@ import { usePermissionEngine } from '../../hooks/usePermissionEngine';
 import { RefreshCw } from 'lucide-react';
 import { TenantSelectorModal } from '../../components/TenantSelectorModal';
 import { DismissibleToaster } from '../../components/notifications/DismissibleToaster';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 
 export default function AppLayout() {
   const { signOut, tenant, profile, loading, role, professionalPermissions, professionalProfile, memberships, pendingTenantSelection } = useAuth();
@@ -26,6 +27,9 @@ export default function AppLayout() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [tenantSettings, setTenantSettings] = useState<any>(null);
+
+  // Bloqueia o scroll de fundo no iPhone/Android enquanto a gaveta mobile estiver aberta
+  useLockBodyScroll(isMobileMenuOpen);
 
   // ── Raffros Analytics: Admin Panel Session, Page Views & Active Dwell Time ──
   const adminDwellRef = useRef<ActiveDwellTracker>(new ActiveDwellTracker(60000));
@@ -380,10 +384,16 @@ export default function AppLayout() {
           )}
           <img src="/logo.svg" alt="Raffros Corteflow" className="h-5 w-auto" />
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <NotificationBell align="right" />
-          <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} style={{ color: theme.textPrimary }} className="p-2 -mr-2 cursor-pointer">
-            {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            aria-label={isMobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+            style={{ color: theme.textPrimary }}
+            className="liquid-glass-close w-10 h-10 shrink-0"
+          >
+            {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
@@ -397,13 +407,13 @@ export default function AppLayout() {
         />
       )}
 
-      {/* Sidebar (Desktop fixed & Mobile Drawer — Floating iOS 26 Sheet/Menu) */}
+      {/* Sidebar (Desktop fixed & Mobile Drawer — Posicionado abaixo da faixa de blur do iOS 26 no iPhone) */}
       <aside
-        className={`flex flex-col fixed top-2 left-2 bottom-2 md:top-4 md:left-4 md:bottom-auto md:h-[calc(100vh-32px)] z-50 transition-all duration-500 rounded-[30px] overflow-hidden ${
-          isMobileMenuOpen ? 'translate-x-0 opacity-100' : '-translate-x-[110%] opacity-0 md:opacity-100 md:translate-x-0'
+        className={`flex flex-col fixed left-2.5 bottom-2.5 top-[calc(var(--app-safe-top,env(safe-area-inset-top,0px))+0.5rem)] md:top-4 md:left-4 md:bottom-auto md:h-[calc(100vh-32px)] z-50 transition-all duration-500 rounded-[30px] overflow-hidden ${
+          isMobileMenuOpen ? 'translate-x-0 opacity-100' : '-translate-x-[112%] opacity-0 md:opacity-100 md:translate-x-0'
         }`}
         style={{
-          width: '264px',
+          width: '268px',
           background: 'var(--glass-surface-strong, var(--theme-sidebar-bg))',
           backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
           WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
@@ -412,11 +422,10 @@ export default function AppLayout() {
         }}
       >
         {/* Logo & Tenant Area - Clicável para voltar a /admin */}
-        <div 
-          className="app-mobile-drawer-header md:pt-6 p-6 border-b flex items-center justify-between gap-3" 
-          style={{ 
-            borderColor: theme.sidebarBorder,
-            paddingTop: 'calc(1.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+        <div
+          className="p-5 md:p-6 border-b flex items-center justify-between gap-3 shrink-0"
+          style={{
+            borderColor: 'var(--glass-border-subtle, var(--theme-sidebar-border))',
           }}
         >
           <div 
@@ -444,13 +453,15 @@ export default function AppLayout() {
               </span>
             </div>
           </div>
-          {/* Close button for mobile inside drawer */}
-          <button 
-            onClick={() => setIsMobileMenuOpen(false)} 
-            className="md:hidden p-1 rounded-lg hover:opacity-80 transition-opacity cursor-pointer"
-            style={{ color: theme.textMuted }}
+          {/* Close button for mobile inside drawer — 3D Liquid Glass estilo iOS 26 */}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-label="Fechar menu"
+            className="md:hidden liquid-glass-close w-9 h-9 shrink-0"
+            style={{ color: theme.textPrimary }}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 stroke-[2.4]" />
           </button>
           <div className="hidden md:block">
             <NotificationBell align="sidebar" />

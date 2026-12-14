@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../integrations/supabase/client';
 import { useAdminNotifications } from '../../hooks/useAdminNotifications';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 
 interface NavItem {
   to: string;
@@ -96,6 +97,8 @@ export default function AdminLayout() {
   const [profile, setProfile] = useState<{ full_name: string } | null>(null);
   const { unreadCount, unreadSupportCount } = useAdminNotifications();
 
+  useLockBodyScroll(isMobileOpen);
+
   useEffect(() => {
     setIsMobileOpen(false);
   }, [location.pathname]);
@@ -106,7 +109,7 @@ export default function AdminLayout() {
       .then(({ data }) => { if (data) setProfile(data); });
   }, [user]);
 
-  // Garantir Safe Area no iOS (evita que o topo do Super Admin fique atrás do relógio, conexão, Dynamic Island e notch do iPhone)
+  // Garantir Safe Area no iOS 26+ (evita que o topo e hambúrguer fiquem na zona de blur superior do iPhone)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
@@ -114,7 +117,7 @@ export default function AdminLayout() {
     if (isIOS) {
       document.documentElement.style.setProperty(
         '--app-safe-top',
-        isStandalone ? 'max(env(safe-area-inset-top, 0px), 48px)' : 'env(safe-area-inset-top, 0px)'
+        isStandalone ? 'max(env(safe-area-inset-top, 0px), 59px)' : 'max(env(safe-area-inset-top, 0px), 56px)'
       );
     }
   }, []);
@@ -161,7 +164,7 @@ export default function AdminLayout() {
         <button
           onClick={() => setIsMobileOpen(!isMobileOpen)}
           aria-label="Abrir menu do Super Admin"
-          className="w-10 h-10 -mr-1 flex items-center justify-center rounded-xl text-zinc-200 hover:text-white active:bg-white/15 hover:bg-white/10 transition-colors cursor-pointer"
+          className="liquid-glass-close-dark w-10 h-10 text-zinc-100"
         >
           {isMobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -170,20 +173,15 @@ export default function AdminLayout() {
       {/* ── Sidebar ── */}
       <aside
         className={`
-          w-64 md:w-60 flex flex-col fixed top-0 left-0 md:top-4 md:left-4 h-full md:h-[calc(100vh-32px)] z-50 
-          bg-[#0A0A0E]/95 border border-white/10 md:rounded-3xl shadow-2xl backdrop-blur-2xl
+          w-64 md:w-60 flex flex-col fixed left-2.5 bottom-2.5 top-[calc(var(--app-safe-top,env(safe-area-inset-top,0px))+0.5rem)] md:top-4 md:left-4 md:bottom-auto md:h-[calc(100vh-32px)] z-50 
+          bg-[#0A0A0E]/92 border border-white/15 rounded-[28px] shadow-2xl backdrop-blur-2xl overflow-hidden
           transition-transform duration-300 ease-in-out
           md:translate-x-0
-          ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}
+          ${isMobileOpen ? 'translate-x-0' : '-translate-x-[112%]'}
         `}
       >
         {/* Logo */}
-        <div
-          className="app-mobile-drawer-header md:pt-4 pb-4 px-4 border-b border-white/5 flex items-center justify-between gap-2.5"
-          style={{
-            paddingTop: 'calc(1rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
-          }}
-        >
+        <div className="py-4 px-4 border-b border-white/10 flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <img src="/logo.svg" alt="Raffros Corteflow" className="h-9 w-auto flex-shrink-0" />
             <div className="min-w-0">
@@ -195,9 +193,9 @@ export default function AdminLayout() {
           <button
             onClick={() => setIsMobileOpen(false)}
             aria-label="Fechar menu"
-            className="md:hidden w-9 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white active:bg-white/10 transition-colors cursor-pointer shrink-0"
+            className="md:hidden liquid-glass-close-dark w-9 h-9 text-zinc-200 hover:text-white shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 stroke-[2.4]" />
           </button>
         </div>
 

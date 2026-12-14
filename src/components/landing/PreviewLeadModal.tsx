@@ -267,15 +267,9 @@ export function PreviewLeadModal({ isOpen, onClose }: PreviewLeadModalProps) {
                         setStep(step === 3 ? 2 : 1);
                       }}
                       aria-label="Voltar etapa anterior"
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-white transition-colors hover:bg-white/20 shrink-0 cursor-pointer"
-                      style={{
-                        background: 'rgba(255, 255, 255, 0.10)',
-                        border: '1px solid rgba(255, 255, 255, 0.18)',
-                        backdropFilter: 'blur(12px)',
-                        WebkitBackdropFilter: 'blur(12px)',
-                      }}
+                      className="liquid-glass-close-dark w-8 h-8 text-white shrink-0"
                     >
-                      <ArrowLeft className="w-4 h-4" />
+                      <ArrowLeft className="w-4 h-4 stroke-[2.3]" />
                     </button>
                   )}
                   <div className="min-w-0">
@@ -293,15 +287,9 @@ export function PreviewLeadModal({ isOpen, onClose }: PreviewLeadModalProps) {
                   type="button"
                   onClick={handleClose}
                   aria-label="Fechar janela"
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/20 transition-colors shrink-0 cursor-pointer"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.10)',
-                    border: '1px solid rgba(255, 255, 255, 0.18)',
-                    backdropFilter: 'blur(12px)',
-                    WebkitBackdropFilter: 'blur(12px)',
-                  }}
+                  className="liquid-glass-close-dark w-9 h-9 text-white shrink-0"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 stroke-[2.4]" />
                 </button>
               </div>
 

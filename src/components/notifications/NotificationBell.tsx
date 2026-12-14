@@ -216,10 +216,10 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
                 }}
                 aria-label="Fechar notificações"
                 title="Fechar"
-                className="p-1.5 rounded-lg transition-colors hover:opacity-80 cursor-pointer"
-                style={{ color: theme.textMuted }}
+                className="liquid-glass-close w-8 h-8"
+                style={{ color: theme.textPrimary }}
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5 stroke-[2.4]" />
               </button>
             </div>
           </div>

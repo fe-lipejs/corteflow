@@ -525,6 +525,23 @@ function applyThemeToDOM(tokens: ThemeTokens) {
     '--glass-pill-bg',
     isLight ? `color-mix(in srgb, ${tokens.cardBg} 78%, transparent)` : 'rgba(255, 255, 255, 0.09)'
   );
+  // Botões circulares 3D em Liquid Glass (como o "X" e controles de navegação do iOS 26)
+  root.style.setProperty(
+    '--glass-close-bg',
+    isLight
+      ? 'radial-gradient(125% 125% at 28% 20%, rgba(255, 255, 255, 0.99) 0%, rgba(255, 255, 255, 0.62) 54%, rgba(241, 245, 249, 0.88) 100%)'
+      : 'radial-gradient(125% 125% at 28% 20%, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.07) 55%, rgba(255, 255, 255, 0.14) 100%)'
+  );
+  root.style.setProperty(
+    '--glass-close-border',
+    isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.22)'
+  );
+  root.style.setProperty(
+    '--glass-close-shadow',
+    isLight
+      ? 'inset 0 1.5px 1.5px rgba(255, 255, 255, 1), inset 1px 0 1.5px rgba(255, 255, 255, 0.92), inset 0 -1.5px 2px rgba(15, 23, 42, 0.08), 0 6px 14px -4px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06)'
+      : 'inset 0 1.5px 1.5px rgba(255, 255, 255, 0.42), inset 1px 0 1px rgba(255, 255, 255, 0.22), inset 0 -1.5px 2px rgba(0, 0, 0, 0.50), 0 8px 18px -4px rgba(0, 0, 0, 0.60)'
+  );
   root.style.setProperty(
     '--glass-overlay-scrim',
     isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(0, 0, 0, 0.54)'

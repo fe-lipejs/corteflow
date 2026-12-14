@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { MercadoPagoHorizontalLogo } from "../icons/MercadoPagoLogo";
 import { supabase } from "../../integrations/supabase/client";
+import { useLockBodyScroll } from "../../hooks/useLockBodyScroll";
 
 const money = (val: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val || 0);
@@ -141,6 +142,9 @@ export const StripeLivePaymentSection = forwardRef<
   const [copiedPix, setCopiedPix] = useState(false);
   const [checkingPixNow, setCheckingPixNow] = useState(false);
   const [pixCheckFeedback, setPixCheckFeedback] = useState<string | null>(null);
+
+  // Bloqueia 100% o scroll da página de fundo enquanto a telinha do PIX estiver aberta
+  useLockBodyScroll(Boolean(activePixModal));
 
   const handleSelectTab = (tab: "pix" | "card") => {
     setSelectedTab(tab);
@@ -473,13 +477,12 @@ export const StripeLivePaymentSection = forwardRef<
                 type="button"
                 onClick={handleCancelPixModal}
                 aria-label="Fechar"
-                className="w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer shrink-0"
+                className="liquid-glass-close w-8 h-8 shrink-0"
                 style={{
-                  background: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9",
                   color: textPrimary,
                 }}
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4 stroke-[2.4]" />
               </button>
             </div>
 
