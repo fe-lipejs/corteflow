@@ -381,20 +381,20 @@ export default function BookingModal({
         const validation = isAdded
           ? { valid: true, eligibleProIds: [] as string[] }
           : validateMultiServiceSequenceAtTime({
-              date: selectedDate,
-              startTime: selectedTime,
-              services: [...selectedServicesList, candidate],
-              professionalId: selectedPro ? selectedPro.id : 'any',
-              professionals: activeProfessionals,
-              allServices: services,
-              businessHours,
-              proWorkingHours: availabilityMeta?.professionalWorkingHours ?? [],
-              blockedTimes: dayBlocks,
-              existingBookings: dayBookings,
-              proServices: availabilityMeta?.professionalServices ?? [],
-              serviceLocation: 'instore',
-              specialBusinessHours: availabilityMeta?.specialBusinessHours ?? [],
-            });
+            date: selectedDate,
+            startTime: selectedTime,
+            services: [...selectedServicesList, candidate],
+            professionalId: selectedPro ? selectedPro.id : 'any',
+            professionals: activeProfessionals,
+            allServices: services,
+            businessHours,
+            proWorkingHours: availabilityMeta?.professionalWorkingHours ?? [],
+            blockedTimes: dayBlocks,
+            existingBookings: dayBookings,
+            proServices: availabilityMeta?.professionalServices ?? [],
+            serviceLocation: 'instore',
+            specialBusinessHours: availabilityMeta?.specialBusinessHours ?? [],
+          });
         return { service: candidate, isAdded, validation };
       })
       .sort((a, b) => Number(b.isAdded || b.validation.valid) - Number(a.isAdded || a.validation.valid));
@@ -427,7 +427,7 @@ export default function BookingModal({
     if (!validation.valid) {
       setAddServiceFeedback(
         validation.message ||
-          'Essa combinação ultrapassa o horário disponível. Escolha outro horário ou remova o serviço adicional.'
+        'Essa combinação ultrapassa o horário disponível. Escolha outro horário ou remova o serviço adicional.'
       );
       return;
     }
@@ -549,7 +549,7 @@ export default function BookingModal({
     if (currentMultiServiceValidation && !currentMultiServiceValidation.valid) {
       setError(
         currentMultiServiceValidation.message ||
-          'Essa combinação de serviços não cabe no horário selecionado. Escolha outro horário ou remova um serviço.'
+        'Essa combinação de serviços não cabe no horário selecionado. Escolha outro horário ou remova um serviço.'
       );
       return;
     }
@@ -1300,65 +1300,65 @@ export default function BookingModal({
                       endTime: '',
                       durationMinutes: Number(svc?.duration_minutes) || 30,
                     }))).map((item, idx) => {
-                    const svcObj = item.service as Service;
-                    const svcHex = sanitizeHexColor(svcObj?.color, theme.accent);
-                    return (
-                      <div
-                        key={`${svcObj?.id || idx}-${idx}`}
-                        className="py-2.5 first:pt-1 flex items-center justify-between gap-3"
-                        style={{ borderColor: 'var(--theme-border)' }}
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div
-                            className="w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
-                            style={{ background: `${svcHex}18` }}
-                          >
-                            {svcObj?.photo_url ? (
-                              <img
-                                src={svcObj.photo_url}
-                                alt={svcObj.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <Scissors className="w-4 h-4" style={{ color: svcHex }} />
+                      const svcObj = item.service as Service;
+                      const svcHex = sanitizeHexColor(svcObj?.color, theme.accent);
+                      return (
+                        <div
+                          key={`${svcObj?.id || idx}-${idx}`}
+                          className="py-2.5 first:pt-1 flex items-center justify-between gap-3"
+                          style={{ borderColor: 'var(--theme-border)' }}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div
+                              className="w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
+                              style={{ background: `${svcHex}18` }}
+                            >
+                              {svcObj?.photo_url ? (
+                                <img
+                                  src={svcObj.photo_url}
+                                  alt={svcObj.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Scissors className="w-4 h-4" style={{ color: svcHex }} />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold truncate" style={{ color: 'var(--theme-text-primary)' }}>
+                                {svcObj?.name}
+                              </p>
+                              <p className="text-xs opacity-75" style={{ color: 'var(--theme-text-secondary)' }}>
+                                {selectedServicesList.length > 1 && item.startTime && item.endTime
+                                  ? `${item.startTime} às ${item.endTime} · ${formatDurationCompact(item.durationMinutes)}`
+                                  : formatDurationCompact(item.durationMinutes)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-sm font-bold" style={{ color: 'var(--theme-text-primary)' }}>
+                              {fmt.format(Number(svcObj?.price || 0))}
+                            </span>
+                            {idx > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAdditionalService(svcObj.id)}
+                                aria-label={`Remover ${svcObj?.name}`}
+                                title="Remover serviço"
+                                className="w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer"
+                                style={{
+                                  background: 'var(--theme-card-bg)',
+                                  border: '1px solid var(--theme-border)',
+                                  color: 'var(--theme-text-secondary)',
+                                }}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
                             )}
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold truncate" style={{ color: 'var(--theme-text-primary)' }}>
-                              {svcObj?.name}
-                            </p>
-                            <p className="text-xs opacity-75" style={{ color: 'var(--theme-text-secondary)' }}>
-                              {selectedServicesList.length > 1 && item.startTime && item.endTime
-                                ? `${item.startTime} às ${item.endTime} · ${formatDurationCompact(item.durationMinutes)}`
-                                : formatDurationCompact(item.durationMinutes)}
-                            </p>
-                          </div>
                         </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-sm font-bold" style={{ color: 'var(--theme-text-primary)' }}>
-                            {fmt.format(Number(svcObj?.price || 0))}
-                          </span>
-                          {idx > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveAdditionalService(svcObj.id)}
-                              aria-label={`Remover ${svcObj?.name}`}
-                              title="Remover serviço"
-                              className="w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer"
-                              style={{
-                                background: 'var(--theme-card-bg)',
-                                border: '1px solid var(--theme-border)',
-                                color: 'var(--theme-text-secondary)',
-                              }}
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
 
                 {/* Botão minimalista estilo Apple com toque suave da cor de destaque */}

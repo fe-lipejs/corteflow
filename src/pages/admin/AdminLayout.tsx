@@ -117,7 +117,7 @@ export default function AdminLayout() {
     if (isIOS) {
       document.documentElement.style.setProperty(
         '--app-safe-top',
-        isStandalone ? 'max(env(safe-area-inset-top, 0px), 59px)' : 'max(env(safe-area-inset-top, 0px), 56px)'
+        isStandalone ? 'max(env(safe-area-inset-top, 0px), 66px)' : 'max(env(safe-area-inset-top, 0px), 64px)'
       );
     }
   }, []);
@@ -152,7 +152,7 @@ export default function AdminLayout() {
         className="app-mobile-topbar md:hidden fixed top-0 left-0 right-0 bg-[#09090c]/95 border-b border-white/10 z-40 flex items-center justify-between px-4 shadow-xl backdrop-blur-xl"
         style={{
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
-          height: 'calc(4rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          height: 'calc(4.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div className="flex items-center gap-2">

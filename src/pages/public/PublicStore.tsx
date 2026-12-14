@@ -970,22 +970,6 @@ export default function PublicStore() {
     }
   }, [step]);
 
-  // Trava o scroll da página de fundo enquanto o popup de incluir serviço está aberto
-  useEffect(() => {
-    if (!(showAddServicePicker && step === 4)) return;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevBodyOverscroll = document.body.style.overscrollBehavior;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-    document.body.style.overscrollBehavior = "none";
-    return () => {
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
-      document.body.style.overscrollBehavior = prevBodyOverscroll;
-    };
-  }, [showAddServicePicker, step]);
-
   useEffect(() => {
     if (step === 3 && selectedDate) {
       setTimeout(() => {

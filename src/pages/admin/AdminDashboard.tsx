@@ -6,7 +6,7 @@ import {
   Building2, CheckCircle, Ban, Clock, XCircle,
   Users, UserCheck, Briefcase, Calendar,
   DollarSign, TrendingUp, BarChart3, CreditCard,
-  ArrowUpRight, Activity
+  ArrowUpRight, Activity, Sparkles, Phone, Target
 } from 'lucide-react';
 import { supabase } from '../../integrations/supabase/client';
 import AdminPageHeader from './components/AdminPageHeader';
@@ -45,6 +45,20 @@ interface DashboardStats {
     business_type: string;
     created_at: string;
   }>;
+  recentLandingLeads: Array<{
+    id: string;
+    business_name: string;
+    business_type: string;
+    segment_raw: string | null;
+    whatsapp: string | null;
+    email: string | null;
+    channel: string;
+    utm_source: string | null;
+    utm_campaign: string | null;
+    stage: string;
+    created_at: string;
+  }>;
+  totalLandingLeads: number;
 }
 
 // ── Queries ──────────────────────────────────────────────────────────────────
@@ -55,14 +69,20 @@ async function fetchDashboardStats(): Promise<DashboardStats> {
     { count: totalBookings },
     { data: recentTenants },
     { data: subs },
-    { data: customPricing }
+    { data: customPricing },
+    { data: recentLandingLeads, count: totalLandingLeads }
   ] = await Promise.all([
     supabase.from('tenants').select('status'),
     supabase.from('profiles').select('role'),
     supabase.from('bookings').select('*', { count: 'exact', head: true }),
     supabase.from('tenants').select('id,name,slug,status,business_type,created_at').order('created_at', { ascending: false }).limit(6),
     supabase.from('subscriptions').select('tenant_id, plan_id, status, plans(plan_prices(amount, currency))').eq('status', 'active'),
-    supabase.from('custom_pricing').select('tenant_id, plan_id, amount_override')
+    supabase.from('custom_pricing').select('tenant_id, plan_id, amount_override'),
+    supabase
+      .from('cliente_captacao')
+      .select('id,business_name,business_type,segment_raw,whatsapp,email,channel,utm_source,utm_campaign,stage,created_at', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .limit(8)
   ]);
 
   const tenantList = tenants ?? [];
@@ -74,7 +94,7 @@ async function fetchDashboardStats(): Promise<DashboardStats> {
   let monthlyRevenue = 0;
   subsList.forEach((sub) => {
     const override = customPricingList.find(c => c.tenant_id === sub.tenant_id && c.plan_id === sub.plan_id);
-    
+
     if (override && override.amount_override !== undefined) {
       monthlyRevenue += Number(override.amount_override);
     } else {
@@ -107,6 +127,8 @@ async function fetchDashboardStats(): Promise<DashboardStats> {
       avgTicket: subsList.length > 0 ? monthlyRevenue / subsList.length : 0,
     },
     recentTenants: recentTenants ?? [],
+    recentLandingLeads: (recentLandingLeads as any[]) ?? [],
+    totalLandingLeads: totalLandingLeads ?? 0,
   };
 }
 
@@ -188,7 +210,7 @@ export default function AdminDashboard() {
     );
   }
 
-  const { tenants, users, bookings, revenue, recentTenants } = stats;
+  const { tenants, users, bookings, revenue, recentTenants, recentLandingLeads, totalLandingLeads } = stats;
 
   return (
     <div className="space-y-8">
@@ -220,31 +242,123 @@ export default function AdminDashboard() {
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
-            to="/platform/intelligence"
+            to="/platform/analytics"
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition-all shadow-lg shadow-emerald-500/20 cursor-pointer active:scale-95"
           >
-            <BarChart3 className="w-4 h-4" />
-            <span>Raffros Analytics (Lojas)</span>
+            <Activity className="w-4 h-4" />
+            <span>Analytics da Landing Page</span>
           </Link>
           <Link
-            to="/platform/analytics"
+            to="/platform/captacao"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#FF1E8A]/15 hover:bg-[#FF1E8A]/25 border border-[#FF1E8A]/40 text-[#FF6EB4] font-bold text-xs transition-all cursor-pointer active:scale-95"
+          >
+            <Target className="w-4 h-4" />
+            <span>Leads Cadastrados ({totalLandingLeads})</span>
+          </Link>
+          <Link
+            to="/platform/intelligence"
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 font-semibold text-xs transition-all cursor-pointer active:scale-95"
           >
-            <span>Tráfego Landing</span>
+            <span>Desempenho Lojas</span>
             <ArrowUpRight className="w-4 h-4" />
           </Link>
         </div>
       </motion.div>
 
+      {/* ── Leads Recentes da Nova Landing Page (Prévia Grátis) ── */}
+      <section>
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-xs font-bold uppercase tracking-widest text-pink-400 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Leads Cadastrados — Prévia Grátis &amp; Captação ({totalLandingLeads})</span>
+          </p>
+          <Link
+            to="/platform/captacao"
+            className="text-xs font-bold text-emerald-400 hover:underline inline-flex items-center gap-1"
+          >
+            <span>Abrir CRM Completo</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="bg-[#0B0B0E] border border-[#FF1E8A]/25 rounded-2xl overflow-hidden shadow-xl">
+          {recentLandingLeads.length === 0 ? (
+            <div className="p-6 text-center text-xs text-zinc-400">
+              Nenhum lead cadastrado ainda. Assim que alguém preencher o formulário &ldquo;Quero minha prévia grátis&rdquo; na Landing Page, os dados (salão, segmento, WhatsApp, e-mail e origem Instagram/WhatsApp) aparecem aqui!
+            </div>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {recentLandingLeads.map((lead) => {
+                const cleanWa = (lead.whatsapp || '').replace(/\D/g, '');
+                const waNumber = cleanWa.startsWith('55') ? cleanWa : `55${cleanWa}`;
+                const waGreeting = encodeURIComponent(
+                  `Oi! Tudo bem? Vi seu pedido de prévia grátis da RAFFROS para o *${lead.business_name}*. Vou montar sua página com as suas cores para você testar 7 dias grátis!`
+                );
+                return (
+                  <div
+                    key={lead.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-bold text-white">{lead.business_name}</p>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FF1E8A]/15 text-[#FF6EB4] border border-[#FF1E8A]/30">
+                          {lead.segment_raw || BusinessTypeLabel(lead.business_type)}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 text-zinc-300 border border-white/10">
+                          {lead.channel}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 mt-1">
+                        {lead.whatsapp ? `WhatsApp: +${waNumber}` : 'Sem WhatsApp'}
+                        {lead.email ? ` · E-mail: ${lead.email}` : ''}
+                        {lead.utm_campaign ? ` · Campanha: ${lead.utm_campaign}` : ''}
+                        {' · '}
+                        {new Date(lead.created_at).toLocaleString('pt-BR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {cleanWa && (
+                        <a
+                          href={`https://wa.me/${waNumber}?text=${waGreeting}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition-all"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>Chamar no WhatsApp</span>
+                        </a>
+                      )}
+                      <Link
+                        to="/platform/captacao"
+                        className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200"
+                      >
+                        Gerenciar
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* ── Empresas ── */}
       <section>
         <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Empresas</p>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-          <StatCard icon={Building2}   label="Total"      value={tenants.total}    accent="#10b981" delay={0}    />
-          <StatCard icon={CheckCircle} label="Ativas"     value={tenants.active}   accent="#10b981" delay={0.05} sub={`${tenants.total > 0 ? Math.round(tenants.active / tenants.total * 100) : 0}% do total`} />
-          <StatCard icon={Clock}       label="Em Trial"   value={tenants.trial}    accent="#f59e0b" delay={0.1}  />
-          <StatCard icon={Ban}         label="Bloqueadas" value={tenants.blocked}  accent="#ef4444" delay={0.15} />
-          <StatCard icon={XCircle}     label="Canceladas" value={tenants.canceled} accent="#71717a" delay={0.2}  />
+          <StatCard icon={Building2} label="Total" value={tenants.total} accent="#10b981" delay={0} />
+          <StatCard icon={CheckCircle} label="Ativas" value={tenants.active} accent="#10b981" delay={0.05} sub={`${tenants.total > 0 ? Math.round(tenants.active / tenants.total * 100) : 0}% do total`} />
+          <StatCard icon={Clock} label="Em Trial" value={tenants.trial} accent="#f59e0b" delay={0.1} />
+          <StatCard icon={Ban} label="Bloqueadas" value={tenants.blocked} accent="#ef4444" delay={0.15} />
+          <StatCard icon={XCircle} label="Canceladas" value={tenants.canceled} accent="#71717a" delay={0.2} />
         </div>
       </section>
 
@@ -252,9 +366,9 @@ export default function AdminDashboard() {
       <section>
         <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Usuários</p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <StatCard icon={Users}      label="Total de Usuários"  value={users.total}         accent="#10b981" delay={0.25} />
-          <StatCard icon={UserCheck}  label="Clientes"           value={users.clients}       accent="#34d399" delay={0.3}  />
-          <StatCard icon={Briefcase}  label="Profissionais"      value={users.professionals} accent="#10b981" delay={0.35} />
+          <StatCard icon={Users} label="Total de Usuários" value={users.total} accent="#10b981" delay={0.25} />
+          <StatCard icon={UserCheck} label="Clientes" value={users.clients} accent="#34d399" delay={0.3} />
+          <StatCard icon={Briefcase} label="Profissionais" value={users.professionals} accent="#10b981" delay={0.35} />
         </div>
       </section>
 
@@ -262,10 +376,10 @@ export default function AdminDashboard() {
       <section>
         <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-3">Agendamentos &amp; Receita</p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatCard icon={Calendar}    label="Agendamentos"   value={bookings.total}         accent="#10b981"  delay={0.4}  />
-          <StatCard icon={DollarSign}  label="MRR"            value={fmt(revenue.monthly)}   accent="#10b981"  delay={0.45} sub="Receita mensal recorrente" />
-          <StatCard icon={TrendingUp}  label="ARR"            value={fmt(revenue.annual)}    accent="#34d399"  delay={0.5}  sub="Receita anual projetada" />
-          <StatCard icon={CreditCard}  label="Ticket Médio"   value={fmt(revenue.avgTicket)} accent="#f59e0b"  delay={0.55} sub="Por assinatura ativa" />
+          <StatCard icon={Calendar} label="Agendamentos" value={bookings.total} accent="#10b981" delay={0.4} />
+          <StatCard icon={DollarSign} label="MRR" value={fmt(revenue.monthly)} accent="#10b981" delay={0.45} sub="Receita mensal recorrente" />
+          <StatCard icon={TrendingUp} label="ARR" value={fmt(revenue.annual)} accent="#34d399" delay={0.5} sub="Receita anual projetada" />
+          <StatCard icon={CreditCard} label="Ticket Médio" value={fmt(revenue.avgTicket)} accent="#f59e0b" delay={0.55} sub="Por assinatura ativa" />
         </div>
       </section>
 

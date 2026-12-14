@@ -584,19 +584,19 @@ input[type="time"].themed-input {
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 768px) {
     :root {
-      --app-safe-top: max(env(safe-area-inset-top, 0px), 56px);
+      --app-safe-top: max(env(safe-area-inset-top, 0px), 64px);
     }
   }
   @media (display-mode: standalone) {
     :root {
-      --app-safe-top: max(env(safe-area-inset-top, 0px), 59px);
+      --app-safe-top: max(env(safe-area-inset-top, 0px), 66px);
     }
   }
 }
 
 .app-mobile-topbar {
   padding-top: var(--app-safe-top, 0px);
-  height: calc(4rem + var(--app-safe-top, 0px));
+  height: calc(4.25rem + var(--app-safe-top, 0px));
 }
 
 .app-mobile-drawer-header {
@@ -605,7 +605,7 @@ input[type="time"].themed-input {
 
 @media (max-width: 767px) {
   .app-main-content {
-    padding-top: calc(4rem + var(--app-safe-top, 0px)) !important;
+    padding-top: calc(5rem + var(--app-safe-top, 0px)) !important;
   }
 }
 

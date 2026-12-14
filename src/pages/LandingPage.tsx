@@ -14,10 +14,12 @@ import {
 } from "lucide-react";
 import { usePageTracking } from '../hooks/usePageTracking';
 import { useAttentionTracker } from '../hooks/useAttentionTracker';
+import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { PreviewLeadModal } from '../components/landing/PreviewLeadModal';
 import {
   RAFFROS_ADS_WHATSAPP,
   RAFFROS_ADS_WHATSAPP_DISPLAY,
+  trackLandingInteraction,
   trackLandingView,
   trackPreviewFormStart,
   trackPreviewWhatsAppClick,
@@ -392,7 +394,10 @@ function Header({ onOpenForm }: { onOpenForm: (source: string) => void }) {
         <button
           type="button"
           className="rf-login"
-          onClick={() => goTo("/login")}
+          onClick={() => {
+            trackLandingInteraction('header_login_btn', 'Botão Entrar (Topo)', 'hero');
+            goTo("/login");
+          }}
         >
           Entrar
         </button>
@@ -423,6 +428,7 @@ function DemoPreviewModal({
   onClose: () => void;
   onOpenForm: (source: string) => void;
 }) {
+  useLockBodyScroll(isOpen);
   const [activeSlide, setActiveSlide] = useState(0);
   const slides = [
     {
@@ -479,10 +485,10 @@ function DemoPreviewModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rf-demo-close"
+                className="liquid-glass-close-dark w-9 h-9 text-white shrink-0"
                 aria-label="Fechar demonstração"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2.4} />
               </button>
             </div>
 
@@ -563,6 +569,7 @@ function Hero({
   return (
     <section
       id="inicio"
+      data-section="hero"
       className="rf-hero"
     >
       <div className="rf-container rf-hero-container">
@@ -601,7 +608,10 @@ function Hero({
               <button
                 type="button"
                 className="rf-secondary-button"
-                onClick={onOpenDemo}
+                onClick={() => {
+                  trackLandingInteraction('hero_demo_btn', 'Botão Ver na prática (Hero)', 'hero');
+                  onOpenDemo();
+                }}
               >
                 <Play size={14} />
                 Ver na prática
@@ -669,7 +679,7 @@ function ProblemSection({ onOpenForm }: { onOpenForm: (source: string) => void }
   ];
 
   return (
-    <section className="rf-problem">
+    <section id="dor" data-section="dor" className="rf-problem">
       <div className="rf-container">
         <div className="rf-problem-heading">
           <Reveal>
@@ -738,6 +748,7 @@ function BookingSection() {
   return (
     <section
       id="como-funciona"
+      data-section="como_funciona"
       className="rf-booking-section"
     >
       <div className="rf-container ">
@@ -837,7 +848,7 @@ function ComparisonSection({ onOpenForm }: { onOpenForm: (source: string) => voi
   ];
 
   return (
-    <section id="comparacao" className="rf-compare">
+    <section id="comparacao" data-section="comparacao" className="rf-compare">
       <div className="rf-container">
         <div className="rf-compare-heading">
           <Reveal>
@@ -910,6 +921,7 @@ function DashboardSection() {
   return (
     <section
       id="gestao"
+      data-section="painel"
       className="rf-dashboard-section"
     >
       <div className="rf-container">
@@ -996,7 +1008,7 @@ function RealProductGallery() {
   ];
 
   return (
-    <section className="rf-real-gallery">
+    <section id="vitrine" data-section="vitrine" className="rf-real-gallery">
       <div className="rf-container">
         <div className="rf-real-gallery-heading">
           <Reveal>
@@ -1062,6 +1074,7 @@ function PricingSection({ onOpenForm }: { onOpenForm: (source: string) => void }
   return (
     <section
       id="planos"
+      data-section="oferta"
       className="rf-pricing"
     >
       <div className="rf-container">
@@ -1142,7 +1155,7 @@ function PricingSection({ onOpenForm }: { onOpenForm: (source: string) => void }
 
 function FinalCTA({ onOpenForm }: { onOpenForm: (source: string) => void }) {
   return (
-    <section id="cta-final" className="rf-final-cta">
+    <section id="cta-final" data-section="cta_final" className="rf-final-cta">
       <Noise />
       <GridLines dark />
 
@@ -1208,7 +1221,7 @@ function FAQSection() {
   const [active, setActive] = useState<number | null>(null);
 
   return (
-    <section id="faq" className="rf-faq">
+    <section id="faq" data-section="faq" className="rf-faq">
       <div className="rf-container rf-faq-grid">
         <div className="rf-faq-intro">
           <Reveal>
@@ -1241,9 +1254,12 @@ function FAQSection() {
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    onClick={() =>
-                      setActive(isOpen ? null : index)
-                    }
+                    onClick={() => {
+                      if (!isOpen) {
+                        trackLandingInteraction(`faq_q_${index + 1}`, `FAQ: ${faq.question}`, 'faq');
+                      }
+                      setActive(isOpen ? null : index);
+                    }}
                   >
                     <span>{faq.question}</span>
 

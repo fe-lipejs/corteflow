@@ -20,6 +20,7 @@ import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 import {
   buildPreviewWhatsAppUrl,
   getStoredUTMs,
+  trackPreviewFormAbandon,
   trackPreviewFormStep,
   trackPreviewLeadSubmitted,
   trackPreviewWhatsAppClick,
@@ -102,6 +103,9 @@ export function PreviewLeadModal({ isOpen, onClose }: PreviewLeadModalProps) {
 
   const handleClose = () => {
     if (submitting) return;
+    if (step !== 'success') {
+      trackPreviewFormAbandon(typeof step === 'number' ? step : 1, segment || undefined);
+    }
     onClose();
     if (step === 'success') {
       setTimeout(() => {
@@ -174,6 +178,7 @@ export function PreviewLeadModal({ isOpen, onClose }: PreviewLeadModalProps) {
         p_utm_term: utms.utm_term || null,
         p_referrer: utms.referrer || null,
         p_page_url: utms.landing_url || (typeof window !== 'undefined' ? window.location.href : null),
+        p_traffic_origin: utms.traffic_origin || null,
       });
 
       if (rpcError) {

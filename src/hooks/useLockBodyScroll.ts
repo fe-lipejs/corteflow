@@ -1,69 +1,56 @@
 import { useEffect } from 'react';
 
-let activeLocks = 0;
-let savedScrollY = 0;
-let savedHtmlOverflow = '';
-let savedHtmlOverscroll = '';
-let savedBodyOverflow = '';
-let savedBodyOverscroll = '';
-let savedBodyPosition = '';
-let savedBodyTop = '';
-let savedBodyLeft = '';
-let savedBodyRight = '';
-let savedBodyWidth = '';
+const activeLocks = new Set<symbol>();
+let lockedScrollY = 0;
 
 /**
- * Bloqueia 100% o scroll da página de fundo (inclusive no iPhone / iOS Safari e WebView do Instagram)
- * enquanto qualquer modal, drawer, menu ou sheet estiver aberto, mantendo habilitado apenas o scroll
- * interno do próprio modal. Restaura a posição exata de scroll ao fechar sem salto visual.
+ * Trava o scroll da página de fundo de forma segura quando modais/drawers/sheets estão abertos,
+ * mantendo um registro por Symbol para suportar múltiplos overlays simultâneos sem deixar
+ * o scroll travado permanentemente ao fechar um deles.
  */
-export function useLockBodyScroll(locked: boolean = true) {
+export function useLockBodyScroll(isLocked: boolean) {
   useEffect(() => {
-    if (!locked || typeof document === 'undefined' || typeof window === 'undefined') return;
+    if (!isLocked) return;
 
-    const html = document.documentElement;
-    const body = document.body;
+    const lockId = Symbol('body-scroll-lock');
+    const wasEmpty = activeLocks.size === 0;
+    activeLocks.add(lockId);
 
-    if (activeLocks === 0) {
-      savedScrollY = window.scrollY || window.pageYOffset || 0;
-      savedHtmlOverflow = html.style.overflow;
-      savedHtmlOverscroll = html.style.overscrollBehavior;
-      savedBodyOverflow = body.style.overflow;
-      savedBodyOverscroll = body.style.overscrollBehavior;
-      savedBodyPosition = body.style.position;
-      savedBodyTop = body.style.top;
-      savedBodyLeft = body.style.left;
-      savedBodyRight = body.style.right;
-      savedBodyWidth = body.style.width;
+    if (wasEmpty && typeof window !== 'undefined' && typeof document !== 'undefined') {
+      lockedScrollY = window.scrollY || window.pageYOffset || 0;
+      const docEl = document.documentElement;
+      const body = document.body;
 
-      html.style.overflow = 'hidden';
-      html.style.overscrollBehavior = 'none';
+      docEl.style.overflow = 'hidden';
+      docEl.style.overscrollBehavior = 'none';
       body.style.overflow = 'hidden';
       body.style.overscrollBehavior = 'none';
       body.style.position = 'fixed';
-      body.style.top = `-${savedScrollY}px`;
+      body.style.top = `-${lockedScrollY}px`;
       body.style.left = '0';
       body.style.right = '0';
       body.style.width = '100%';
     }
 
-    activeLocks += 1;
-
     return () => {
-      activeLocks = Math.max(0, activeLocks - 1);
-      if (activeLocks === 0) {
-        html.style.overflow = savedHtmlOverflow;
-        html.style.overscrollBehavior = savedHtmlOverscroll;
-        body.style.overflow = savedBodyOverflow;
-        body.style.overscrollBehavior = savedBodyOverscroll;
-        body.style.position = savedBodyPosition;
-        body.style.top = savedBodyTop;
-        body.style.left = savedBodyLeft;
-        body.style.right = savedBodyRight;
-        body.style.width = savedBodyWidth;
+      activeLocks.delete(lockId);
 
-        window.scrollTo(0, savedScrollY);
+      if (activeLocks.size === 0 && typeof window !== 'undefined' && typeof document !== 'undefined') {
+        const docEl = document.documentElement;
+        const body = document.body;
+
+        docEl.style.overflow = '';
+        docEl.style.overscrollBehavior = '';
+        body.style.overflow = '';
+        body.style.overscrollBehavior = '';
+        body.style.position = '';
+        body.style.top = '';
+        body.style.left = '';
+        body.style.right = '';
+        body.style.width = '';
+
+        window.scrollTo(0, lockedScrollY);
       }
     };
-  }, [locked]);
+  }, [isLocked]);
 }

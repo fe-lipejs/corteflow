@@ -157,21 +157,21 @@ export default function BookingDetailSheet({
   const confirmationBadge =
     confInfo.confirmationState === 'overdue'
       ? {
-          bg: 'rgba(239, 68, 68, 0.14)',
-          color: '#ef4444',
-          label: 'Confirmação atrasada',
-        }
+        bg: 'rgba(239, 68, 68, 0.14)',
+        color: '#ef4444',
+        label: 'Confirmação atrasada',
+      }
       : confInfo.confirmationState === 'pending'
         ? {
-            bg: 'rgba(245, 158, 11, 0.15)',
-            color: '#d97706',
-            label: 'Aguarda confirmação',
-          }
+          bg: 'rgba(245, 158, 11, 0.15)',
+          color: '#d97706',
+          label: 'Aguarda confirmação',
+        }
         : {
-            bg: 'rgba(74, 222, 128, 0.15)',
-            color: '#22c55e',
-            label: 'Confirmado',
-          };
+          bg: 'rgba(74, 222, 128, 0.15)',
+          color: '#22c55e',
+          label: 'Confirmado',
+        };
 
   return createPortal(
     <>
@@ -442,9 +442,9 @@ export default function BookingDetailSheet({
                 color:
                   booking.professional?.agenda_color || booking.pro_color
                     ? sanitizeHexColor(
-                        booking.professional?.agenda_color || booking.pro_color,
-                        '#C9963B'
-                      )
+                      booking.professional?.agenda_color || booking.pro_color,
+                      '#C9963B'
+                    )
                     : null,
               },
               {
@@ -473,17 +473,17 @@ export default function BookingDetailSheet({
               },
               ...(booking.service_location === 'home'
                 ? [
-                    {
-                      icon: MapPin,
-                      label: 'Endereço (domicílio)',
-                      value: booking.client_address ?? 'Não informado',
-                      sub: booking.travel_fee
-                        ? `Taxa de deslocamento: ${fmt.format(booking.travel_fee)}`
-                        : 'Sem taxa de deslocamento',
-                      photo: null,
-                      color: '#facc15',
-                    },
-                  ]
+                  {
+                    icon: MapPin,
+                    label: 'Endereço (domicílio)',
+                    value: booking.client_address ?? 'Não informado',
+                    sub: booking.travel_fee
+                      ? `Taxa de deslocamento: ${fmt.format(booking.travel_fee)}`
+                      : 'Sem taxa de deslocamento',
+                    photo: null,
+                    color: '#facc15',
+                  },
+                ]
                 : []),
             ].map((item, idx) => (
               <div
@@ -659,8 +659,8 @@ export default function BookingDetailSheet({
                     <p className="text-sm font-bold" style={{ color: 'var(--theme-text-primary)' }}>
                       {customerHistory.lastVisit
                         ? format(customerHistory.lastVisit, "EEEE, dd 'de' MMMM 'de' yyyy", {
-                            locale: ptBR,
-                          })
+                          locale: ptBR,
+                        })
                         : 'Primeiro atendimento'}
                     </p>
                   </div>

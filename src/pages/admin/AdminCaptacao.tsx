@@ -59,9 +59,16 @@ interface ProspectLead {
   business_name: string;
   contact_name: string | null;
   business_type: string;
+  segment_raw?: string | null;
   whatsapp: string | null;
+  email?: string | null;
   instagram: string | null;
   channel: string;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  referrer?: string | null;
+  source_type?: string | null;
   score: number;
   stage: string;
   estimated_value: number;
@@ -468,6 +475,26 @@ export default function AdminCaptacao() {
 
   useEffect(() => {
     fetchLeads();
+
+    const channel = supabase
+      .channel('public:cliente_captacao_live')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'cliente_captacao' },
+        (payload) => {
+          const incoming = payload.new as ProspectLead;
+          setLeads((prev) => {
+            if (prev.some((l) => l.id === incoming.id)) return prev;
+            return [incoming, ...prev];
+          });
+          toast.success(`Novo lead recebido: ${incoming.business_name}!`);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   // Save new lead
@@ -618,11 +645,17 @@ export default function AdminCaptacao() {
       const matchSearch = searchFilter === '' ||
         lead.business_name.toLowerCase().includes(searchFilter.toLowerCase()) ||
         (lead.contact_name && lead.contact_name.toLowerCase().includes(searchFilter.toLowerCase())) ||
+        (lead.email && lead.email.toLowerCase().includes(searchFilter.toLowerCase())) ||
+        (lead.channel && lead.channel.toLowerCase().includes(searchFilter.toLowerCase())) ||
         (lead.instagram && lead.instagram.toLowerCase().includes(searchFilter.toLowerCase())) ||
         (lead.whatsapp && lead.whatsapp.includes(searchFilter));
 
       const matchStage = stageFilter === 'todos' || lead.stage === stageFilter;
-      const matchType = typeFilter === 'todos' || lead.business_type === typeFilter;
+      const matchType =
+        typeFilter === 'todos' ||
+        (typeFilter === 'landing_preview'
+          ? lead.source_type === 'landing_preview' || (lead.channel || '').toLowerCase().includes('prévia')
+          : lead.business_type === typeFilter);
 
       return matchSearch && matchStage && matchType;
     });
@@ -813,10 +846,12 @@ export default function AdminCaptacao() {
                 onChange={e => setTypeFilter(e.target.value)}
                 className="px-3 py-2 bg-[#13131A] border border-white/10 rounded-xl text-xs text-zinc-300 focus:outline-none focus:border-emerald-500 cursor-pointer"
               >
-                <option value="todos">Todos os Tipos</option>
-                <option value="barbearia">Barbearias</option>
-                <option value="salao">Salões de Beleza</option>
+                <option value="todos">Todas as Origens &amp; Tipos</option>
+                <option value="landing_preview">🔥 Vindos da Landing (Prévia Grátis)</option>
                 <option value="esmalteria">Esmalterias / Manicures</option>
+                <option value="salao">Salões de Beleza</option>
+                <option value="estetica">Lash / Sobrancelhas / Estética</option>
+                <option value="barbearia">Barbearias</option>
                 <option value="outro">Outros</option>
               </select>
 
@@ -866,9 +901,28 @@ export default function AdminCaptacao() {
                       return (
                         <tr key={lead.id} className="hover:bg-white/[0.02] transition-colors">
                           <td className="py-3.5 px-4">
-                            <div className="font-bold text-white text-sm">{lead.business_name}</div>
-                            <div className="text-[11px] text-zinc-400">
-                              {lead.contact_name ? `Resp: ${lead.contact_name}` : 'Sem contato cadastrado'}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-white text-sm">{lead.business_name}</span>
+                              {(lead.source_type === 'landing_preview' || (lead.channel || '').toLowerCase().includes('prévia')) && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FF1E8A]/15 text-[#FF6EB4] border border-[#FF1E8A]/35">
+                                  Prévia Landing
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-zinc-400 mt-0.5 space-x-1.5">
+                              <span>{lead.channel || 'Direto'}</span>
+                              {lead.email && <span>· {lead.email}</span>}
+                              {lead.utm_campaign && <span className="text-emerald-400">· UTM: {lead.utm_campaign}</span>}
+                            </div>
+                            <div className="text-[10px] text-zinc-500 mt-0.5">
+                              {new Date(lead.created_at).toLocaleString('pt-BR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                              {lead.contact_name ? ` · Resp: ${lead.contact_name}` : ''}
                             </div>
                             {lead.demo_url && (
                               <a
@@ -885,7 +939,7 @@ export default function AdminCaptacao() {
 
                           <td className="py-3.5 px-3">
                             <span className="capitalize px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.05] border border-white/10 text-zinc-300">
-                              {lead.business_type}
+                              {lead.segment_raw || lead.business_type}
                             </span>
                           </td>
 
@@ -893,11 +947,19 @@ export default function AdminCaptacao() {
                             <div className="flex items-center gap-2">
                               {lead.whatsapp && (
                                 <button
-                                  onClick={() => openWhatsApp(lead.whatsapp, 'Oi, [Nome]! Vi seu trabalho no Instagram e achei incrível. Você tem 1 minuto?')}
-                                  title="Abrir WhatsApp"
-                                  className="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all cursor-pointer"
+                                  onClick={() =>
+                                    openWhatsApp(
+                                      lead.whatsapp,
+                                      lead.source_type === 'landing_preview'
+                                        ? `Oi! Tudo bem? Vi seu pedido de prévia grátis da RAFFROS para o *${lead.business_name}*. Vou montar sua página com as suas cores para você testar os 7 dias grátis!`
+                                        : 'Oi, [Nome]! Vi seu trabalho no Instagram e achei incrível. Você tem 1 minuto?'
+                                    )
+                                  }
+                                  title={`Chamar no WhatsApp (${lead.whatsapp})`}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-all cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-bold"
                                 >
                                   <Phone className="w-3.5 h-3.5" />
+                                  <span>{lead.whatsapp.replace(/^55/, '')}</span>
                                 </button>
                               )}
                               {lead.instagram && (

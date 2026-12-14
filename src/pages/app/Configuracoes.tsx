@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 import { supabase } from '../../integrations/supabase/client';
 import { useAuth } from '../../hooks/useAuth';
 import { usePermissionEngine } from '../../hooks/usePermissionEngine';
@@ -149,16 +150,7 @@ export default function Configuracoes() {
   const [draftFontStyle, setDraftFontStyle] = useState<'serif' | 'sans'>('serif');
 
   // Lock body scroll when customizer modal is open
-  useEffect(() => {
-    if (isCustomizerOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isCustomizerOpen]);
+  useLockBodyScroll(isCustomizerOpen);
 
   // Branding
   const [previewMode, setPreviewMode] = useState<'public' | 'admin'>('public');

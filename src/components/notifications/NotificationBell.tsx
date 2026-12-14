@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, Clock, Smartphone, CheckCircle2, Settings2, Loader2, AlertCircle, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../integrations/supabase/client';
@@ -8,14 +9,26 @@ import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
+import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 import toast from 'react-hot-toast';
 
 interface NotificationBellProps {
   align?: 'left' | 'right' | 'sidebar';
 }
 
+interface PanelPosition {
+  isMobile: boolean;
+  top: number;
+  left: number;
+}
+
 export function NotificationBell({ align = 'right' }: NotificationBellProps = {}) {
   const [isOpen, setIsOpen] = useState(false);
+  const [panelPos, setPanelPos] = useState<PanelPosition>({
+    isMobile: true,
+    top: 76,
+    left: 16,
+  });
   const [actionFeedback, setActionFeedback] = useState<{
     type: 'success' | 'error' | 'info';
     message: string;
@@ -23,11 +36,14 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
   const { theme } = useTheme();
   const { tenant, role, professionalProfile } = useAuth();
   const queryClient = useQueryClient();
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
 
+  const isLightTheme = theme.id === 'elegant';
+
+  useLockBodyScroll(isOpen);
+
   const {
-    isSupported,
     permission,
     isIOS,
     isInstalled,
@@ -39,16 +55,55 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
     toggleDeviceActive,
   } = usePushNotifications();
 
-  // Fecha dropdown ao clicar fora
+  const updatePanelPosition = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isMobile = vw < 640;
+    const rect = triggerRef.current?.getBoundingClientRect();
+
+    if (isMobile || !rect) {
+      setPanelPos({ isMobile: true, top: 76, left: 16 });
+      return;
+    }
+
+    const panelWidth = 384;
+    let left = rect.right - panelWidth;
+    let top = rect.bottom + 8;
+
+    if (align === 'sidebar') {
+      left = rect.right + 12;
+      top = rect.top;
+    } else if (align === 'left') {
+      left = rect.left;
+      top = rect.bottom + 8;
+    }
+
+    left = Math.max(16, Math.min(left, vw - panelWidth - 16));
+    top = Math.max(16, Math.min(top, vh - 460));
+
+    setPanelPos({ isMobile: false, top, left });
+  }, [align]);
+
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+    if (!isOpen) return;
+    updatePanelPosition();
+
+    const handleResize = () => updatePanelPosition();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
         setIsOpen(false);
+        setActionFeedback(null);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, updatePanelPosition]);
 
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications', tenant?.id, professionalProfile?.id],
@@ -95,12 +150,19 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
     },
   });
 
+  const handleClose = () => {
+    setIsOpen(false);
+    setActionFeedback(null);
+  };
+
   const handleOpen = () => {
     const nextOpen = !isOpen;
-    setIsOpen(nextOpen);
-    if (!nextOpen) {
+    if (nextOpen) {
+      updatePanelPosition();
+    } else {
       setActionFeedback(null);
     }
+    setIsOpen(nextOpen);
     if (nextOpen && unreadCount > 0) {
       markAsReadMutation.mutate();
     }
@@ -137,7 +199,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
 
   const handleOpenSettings = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsOpen(false);
+    handleClose();
     if (role === 'professional') {
       navigate('/admin/minha-area');
     } else {
@@ -147,252 +209,286 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
 
   const isPushFullyActiveHere = isCurrentDeviceActive && preferences.push_enabled !== false;
 
+  const portalPanel =
+    isOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            className="fixed inset-0 z-[120]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Notificações"
+            onClick={handleClose}
+            style={{
+              background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.24))',
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="fixed flex flex-col rounded-[26px] overflow-hidden animate-scale-in"
+              style={{
+                ...(panelPos.isMobile
+                  ? {
+                      top: 'calc(4.75rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+                      left: '1rem',
+                      right: '1rem',
+                      maxHeight: 'calc(100dvh - 6rem - var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+                    }
+                  : {
+                      top: `${panelPos.top}px`,
+                      left: `${panelPos.left}px`,
+                      width: '384px',
+                      maxHeight: 'calc(100dvh - 3rem)',
+                    }),
+                background: isLightTheme ? 'rgba(255, 255, 255, 0.94)' : 'rgba(18, 18, 24, 0.92)',
+                backdropFilter: 'saturate(195%) blur(32px) brightness(1.04)',
+                WebkitBackdropFilter: 'saturate(195%) blur(32px) brightness(1.04)',
+                border: '1px solid var(--glass-border, var(--theme-border))',
+                boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
+              }}
+            >
+              <div
+                className="px-4 py-3.5 border-b flex justify-between items-center shrink-0"
+                style={{ borderColor: theme.border }}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <h3 className="font-semibold text-sm tracking-tight" style={{ color: theme.textPrimary }}>
+                    Notificações
+                  </h3>
+                  {unreadCount > 0 && (
+                    <span
+                      className="text-xs font-medium px-2 py-0.5 rounded-full"
+                      style={{ background: `${theme.accent}20`, color: theme.accent }}
+                    >
+                      {unreadCount} nova{unreadCount > 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleOpenSettings}
+                    title="Configurações de notificações"
+                    aria-label="Configurações de notificações"
+                    className="liquid-glass-close w-8 h-8"
+                    style={{ color: theme.textMuted }}
+                  >
+                    <Settings2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    aria-label="Fechar notificações"
+                    title="Fechar"
+                    className="liquid-glass-close w-9 h-9"
+                    style={{ color: theme.textPrimary }}
+                  >
+                    <X className="w-4 h-4 stroke-[2.4]" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Barra sucinta de ativação rápida de notificações no celular / app instalado */}
+              <div
+                className="px-4 py-2.5 border-b flex flex-col gap-2 shrink-0"
+                style={{
+                  borderColor: theme.border,
+                  background: isPushFullyActiveHere ? 'rgba(16,185,129,0.08)' : `${theme.accent}12`,
+                }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  {isPushFullyActiveHere ? (
+                    <>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                        <span className="text-xs font-medium truncate" style={{ color: theme.textPrimary }}>
+                          Recebendo notificações no aparelho
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleOpenSettings}
+                        className="text-[11px] font-semibold flex-shrink-0 hover:underline cursor-pointer"
+                        style={{ color: theme.accent }}
+                      >
+                        Configurar
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                          style={{ background: `${theme.accent}20`, color: theme.accent }}
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold leading-tight truncate" style={{ color: theme.textPrimary }}>
+                            Receber notificações no celular
+                          </p>
+                          <p className="text-[10px] leading-tight truncate mt-0.5" style={{ color: theme.textMuted }}>
+                            {isIOS && !isInstalled
+                              ? 'Requer app na Tela de Início (iPhone)'
+                              : 'Alertas de agendamentos na tela e no app'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleQuickEnablePush}
+                        disabled={isSubscribing}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 flex-shrink-0 transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                        style={{ background: theme.accent, color: '#FFFFFF' }}
+                      >
+                        {isSubscribing ? (
+                          <>
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            <span>Ativando</span>
+                          </>
+                        ) : (
+                          <span>Ativar</span>
+                        )}
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {actionFeedback && (
+                  <div
+                    className="rounded-xl px-3 py-2 text-[11px] leading-snug flex items-start gap-2 border"
+                    style={{
+                      background:
+                        actionFeedback.type === 'success'
+                          ? 'rgba(16,185,129,0.12)'
+                          : actionFeedback.type === 'info'
+                            ? `${theme.accent}14`
+                            : 'rgba(239,68,68,0.12)',
+                      borderColor:
+                        actionFeedback.type === 'success'
+                          ? 'rgba(16,185,129,0.3)'
+                          : actionFeedback.type === 'info'
+                            ? `${theme.accent}35`
+                            : 'rgba(239,68,68,0.3)',
+                      color: theme.textPrimary,
+                    }}
+                  >
+                    <AlertCircle
+                      className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                      style={{
+                        color:
+                          actionFeedback.type === 'success'
+                            ? '#10B981'
+                            : actionFeedback.type === 'info'
+                              ? theme.accent
+                              : '#EF4444',
+                      }}
+                    />
+                    <span className="flex-1">{actionFeedback.message}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 overflow-y-auto overscroll-contain">
+                {notifications.length === 0 ? (
+                  <div className="p-8 text-center" style={{ color: theme.textMuted }}>
+                    <Bell className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                    <p className="text-sm">Nenhuma notificação</p>
+                  </div>
+                ) : (
+                  <div className="divide-y" style={{ borderColor: theme.border }}>
+                    {notifications.map((notif) => (
+                      <div
+                        key={notif.id}
+                        className="p-4 transition-colors"
+                        style={{
+                          backgroundColor: !notif.is_read ? `${theme.accent}10` : 'transparent',
+                        }}
+                      >
+                        <div className="flex justify-between items-start gap-4">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold mb-0.5" style={{ color: theme.textPrimary }}>
+                              {notif.title}
+                            </p>
+                            <p className="text-xs leading-relaxed" style={{ color: theme.textMuted }}>
+                              {notif.description}
+                            </p>
+
+                            <div className="flex items-center gap-3 mt-2">
+                              <span
+                                className="text-[10px] flex items-center gap-1 opacity-75"
+                                style={{ color: theme.textMuted }}
+                              >
+                                <Clock className="w-3 h-3" />
+                                {formatDistanceToNow(new Date(notif.created_at), {
+                                  addSuffix: true,
+                                  locale: ptBR,
+                                })}
+                              </span>
+                              {(notif.link || (notif as any).booking_id) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleClose();
+                                    let targetLink = (notif.link || '/admin/agenda').replace(/^\/app\//, '/admin/');
+                                    const bId = (notif as any).booking_id;
+                                    if (bId && !targetLink.includes('bookingId=')) {
+                                      const sep = targetLink.includes('?') ? '&' : '?';
+                                      targetLink = `${targetLink}${sep}bookingId=${bId}`;
+                                    }
+                                    navigate(targetLink);
+                                  }}
+                                  className="text-[10px] font-semibold hover:underline cursor-pointer"
+                                  style={{ color: theme.accent }}
+                                >
+                                  Ver detalhes
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {!notif.is_read && (
+                            <div
+                              className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0"
+                              style={{ background: theme.accent }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative">
       <button
+        ref={triggerRef}
+        type="button"
         onClick={handleOpen}
-        className="relative p-2 rounded-full transition-colors cursor-pointer"
-        style={{ color: theme.textMuted }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = theme.bgHover)}
-        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+        aria-label="Abrir notificações"
+        aria-expanded={isOpen}
+        className="relative liquid-glass-close w-10 h-10"
+        style={{ color: theme.textPrimary }}
       >
-        <Bell className="w-5 h-5" />
+        <Bell className="w-[18px] h-[18px]" />
         {unreadCount > 0 && (
           <span
-            className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full"
+            className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full"
             style={{ background: theme.accent, boxShadow: `0 0 0 2px ${theme.bg}` }}
           />
         )}
       </button>
 
-      {isOpen && (
-        <div
-          className={`absolute ${align === 'sidebar'
-              ? 'left-0 md:left-full md:top-0 md:ml-3 mt-2 md:mt-0'
-              : align === 'left'
-                ? 'left-0 mt-2'
-                : 'right-0 mt-2'
-            } w-80 sm:w-96 rounded-[24px] overflow-hidden z-[100]`}
-          style={{
-            background: 'var(--glass-surface-strong, var(--theme-bg))',
-            backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
-            WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
-            border: '1px solid var(--glass-border, var(--theme-border))',
-            boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
-          }}
-        >
-          <div
-            className="px-4 py-3 border-b flex justify-between items-center"
-            style={{ borderColor: theme.border }}
-          >
-            <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-sm" style={{ color: theme.textPrimary }}>
-                Notificações
-              </h3>
-              {unreadCount > 0 && (
-                <span
-                  className="text-xs font-medium px-2 py-0.5 rounded-full"
-                  style={{ background: `${theme.accent}20`, color: theme.accent }}
-                >
-                  {unreadCount} nova{unreadCount > 1 ? 's' : ''}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={handleOpenSettings}
-                title="Configurações de notificações"
-                className="p-1.5 rounded-lg transition-colors hover:opacity-80 cursor-pointer"
-                style={{ color: theme.textMuted }}
-              >
-                <Settings2 className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  setActionFeedback(null);
-                }}
-                aria-label="Fechar notificações"
-                title="Fechar"
-                className="liquid-glass-close w-8 h-8"
-                style={{ color: theme.textPrimary }}
-              >
-                <X className="w-3.5 h-3.5 stroke-[2.4]" />
-              </button>
-            </div>
-          </div>
-
-          {/* Barra sucinta de ativação rápida de notificações no celular / app instalado */}
-          <div
-            className="px-4 py-2.5 border-b flex flex-col gap-2"
-            style={{
-              borderColor: theme.border,
-              background: isPushFullyActiveHere ? 'rgba(16,185,129,0.06)' : `${theme.accent}10`,
-            }}
-          >
-            <div className="flex items-center justify-between gap-3">
-              {isPushFullyActiveHere ? (
-                <>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                    <span className="text-xs font-medium truncate" style={{ color: theme.textPrimary }}>
-                      Recebendo notificações no aparelho
-                    </span>
-                  </div>
-                  <button
-                    onClick={handleOpenSettings}
-                    className="text-[11px] font-semibold flex-shrink-0 hover:underline cursor-pointer"
-                    style={{ color: theme.accent }}
-                  >
-                    Configurar
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                      style={{ background: `${theme.accent}20`, color: theme.accent }}
-                    >
-                      <Smartphone className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold leading-tight truncate" style={{ color: theme.textPrimary }}>
-                        Receber notificações no celular
-                      </p>
-                      <p className="text-[10px] leading-tight truncate mt-0.5" style={{ color: theme.textMuted }}>
-                        {isIOS && !isInstalled
-                          ? 'Requer app na Tela de Início (iPhone)'
-                          : 'Alertas de agendamentos na tela e no app'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={handleQuickEnablePush}
-                    disabled={isSubscribing}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 flex-shrink-0 transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
-                    style={{ background: theme.accent, color: '#FFFFFF' }}
-                  >
-                    {isSubscribing ? (
-                      <>
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        <span>Ativando</span>
-                      </>
-                    ) : (
-                      <span>Ativar</span>
-                    )}
-                  </button>
-                </>
-              )}
-            </div>
-
-            {actionFeedback && (
-              <div
-                className="rounded-xl px-3 py-2 text-[11px] leading-snug flex items-start gap-2 border"
-                style={{
-                  background:
-                    actionFeedback.type === 'success'
-                      ? 'rgba(16,185,129,0.12)'
-                      : actionFeedback.type === 'info'
-                        ? `${theme.accent}14`
-                        : 'rgba(239,68,68,0.12)',
-                  borderColor:
-                    actionFeedback.type === 'success'
-                      ? 'rgba(16,185,129,0.3)'
-                      : actionFeedback.type === 'info'
-                        ? `${theme.accent}35`
-                        : 'rgba(239,68,68,0.3)',
-                  color: theme.textPrimary,
-                }}
-              >
-                <AlertCircle
-                  className="w-3.5 h-3.5 shrink-0 mt-0.5"
-                  style={{
-                    color:
-                      actionFeedback.type === 'success'
-                        ? '#10B981'
-                        : actionFeedback.type === 'info'
-                          ? theme.accent
-                          : '#EF4444',
-                  }}
-                />
-                <span className="flex-1">{actionFeedback.message}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="max-h-[360px] overflow-y-auto">
-            {notifications.length === 0 ? (
-              <div className="p-8 text-center" style={{ color: theme.textMuted }}>
-                <Bell className="w-8 h-8 mx-auto mb-2 opacity-20" />
-                <p className="text-sm">Nenhuma notificação</p>
-              </div>
-            ) : (
-              <div className="divide-y" style={{ borderColor: theme.border }}>
-                {notifications.map((notif) => (
-                  <div
-                    key={notif.id}
-                    className={`p-4 transition-colors ${!notif.is_read ? 'bg-opacity-5' : ''}`}
-                    style={{ backgroundColor: !notif.is_read ? theme.accent : 'transparent' }}
-                  >
-                    <div className="flex justify-between items-start gap-4">
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold mb-0.5" style={{ color: theme.textPrimary }}>
-                          {notif.title}
-                        </p>
-                        <p className="text-xs leading-relaxed" style={{ color: theme.textMuted }}>
-                          {notif.description}
-                        </p>
-
-                        <div className="flex items-center gap-3 mt-2">
-                          <span
-                            className="text-[10px] flex items-center gap-1 opacity-70"
-                            style={{ color: theme.textMuted }}
-                          >
-                            <Clock className="w-3 h-3" />
-                            {formatDistanceToNow(new Date(notif.created_at), {
-                              addSuffix: true,
-                              locale: ptBR,
-                            })}
-                          </span>
-                          {(notif.link || (notif as any).booking_id) && (
-                            <button
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setIsOpen(false);
-                                let targetLink = (notif.link || '/admin/agenda').replace(/^\/app\//, '/admin/');
-                                const bId = (notif as any).booking_id;
-                                if (bId && !targetLink.includes('bookingId=')) {
-                                  const sep = targetLink.includes('?') ? '&' : '?';
-                                  targetLink = `${targetLink}${sep}bookingId=${bId}`;
-                                }
-                                navigate(targetLink);
-                              }}
-                              className="text-[10px] hover:underline cursor-pointer"
-                              style={{ color: theme.accent }}
-                            >
-                              Ver detalhes
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {!notif.is_read && (
-                        <div
-                          className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0"
-                          style={{ background: theme.accent }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {portalPanel}
     </div>
   );
 }

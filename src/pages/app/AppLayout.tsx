@@ -361,7 +361,7 @@ export default function AppLayout() {
           borderBottom: '1px solid var(--glass-border-subtle, var(--theme-border))',
           boxShadow: 'var(--glass-specular), 0 8px 24px -12px rgba(15, 23, 42, 0.06)',
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
-          height: 'calc(4rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          height: 'calc(4.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div 
@@ -555,7 +555,7 @@ export default function AppLayout() {
       <main 
         className="app-main-content flex-1 min-w-0 max-w-full overflow-x-hidden min-h-screen md:pt-4 md:ml-[280px] md:pr-4 md:pb-4 transition-all flex flex-col"
         style={{
-          paddingTop: 'calc(4.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          paddingTop: 'calc(5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div
