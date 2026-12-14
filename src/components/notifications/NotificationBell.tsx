@@ -230,10 +230,10 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
               style={{
                 ...(panelPos.isMobile
                   ? {
-                      top: 'calc(5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+                      top: 'calc(4.5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
                       left: '1rem',
                       right: '1rem',
-                      maxHeight: 'calc(100dvh - 6.25rem - var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+                      maxHeight: 'calc(100dvh - 5.75rem - var(--app-safe-top, env(safe-area-inset-top, 0px)))',
                     }
                   : {
                       top: `${panelPos.top}px`,
@@ -265,13 +265,13 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={handleOpenSettings}
                     title="Configurações de notificações"
                     aria-label="Configurações de notificações"
-                    className="liquid-glass-close w-8 h-8"
+                    className="p-1.5 rounded-lg transition-colors hover:opacity-80 cursor-pointer"
                     style={{ color: theme.textMuted }}
                   >
                     <Settings2 className="w-4 h-4" />
@@ -281,10 +281,10 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
                     onClick={handleClose}
                     aria-label="Fechar notificações"
                     title="Fechar"
-                    className="liquid-glass-close w-9 h-9"
-                    style={{ color: theme.textPrimary }}
+                    className="p-1.5 rounded-full transition-colors hover:bg-black/5 cursor-pointer"
+                    style={{ color: theme.textSecondary }}
                   >
-                    <X className="w-4 h-4 stroke-[2.4]" />
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -476,13 +476,13 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
         onClick={handleOpen}
         aria-label="Abrir notificações"
         aria-expanded={isOpen}
-        className="relative liquid-glass-close w-10 h-10"
-        style={{ color: theme.textPrimary }}
+        className="relative p-2 rounded-full transition-colors cursor-pointer hover:bg-black/5"
+        style={{ color: theme.textMuted }}
       >
-        <Bell className="w-[18px] h-[18px]" />
+        <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
           <span
-            className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full"
+            className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full"
             style={{ background: theme.accent, boxShadow: `0 0 0 2px ${theme.bg}` }}
           />
         )}

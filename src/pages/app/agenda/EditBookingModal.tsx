@@ -290,10 +290,10 @@ export default function EditBookingModal({
               type="button"
               onClick={onClose}
               aria-label="Fechar"
-              className="liquid-glass-close w-9 h-9 shrink-0"
-              style={{ color: 'var(--theme-text-primary)' }}
+              className="p-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+              style={{ color: 'var(--theme-text-secondary)' }}
             >
-              <X className="w-4 h-4 stroke-[2.4]" />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>

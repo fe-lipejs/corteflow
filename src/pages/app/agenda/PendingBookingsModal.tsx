@@ -59,7 +59,7 @@ export default function PendingBookingsModal({ tenantId, onClose, onBookingClick
   }, [bookings, sortOrder]);
 
   return createPortal(
-    <div className="fixed inset-x-0 top-[calc(4.5rem+var(--app-safe-top,0px))] bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 bg-black/55 backdrop-blur-[2px] animate-fade-in">
+    <div className="fixed inset-x-0 top-[calc(4rem+var(--app-safe-top,0px))] bottom-0 md:inset-0 z-[100] flex items-end md:items-center justify-center pt-6 md:p-4 bg-black/55 backdrop-blur-[2px] animate-fade-in">
       <div className="w-full max-w-md rounded-t-[28px] md:rounded-3xl shadow-2xl flex flex-col h-full max-h-full md:h-auto md:max-h-[85dvh] overflow-hidden overscroll-contain animate-slide-up" style={{ background: theme.bg, border: `1px solid ${theme.border}` }}>
         <div className="flex items-center justify-between p-5 border-b shrink-0" style={{ borderColor: theme.border }}>
           <div>
@@ -69,8 +69,8 @@ export default function PendingBookingsModal({ tenantId, onClose, onBookingClick
             </h2>
             <p className="text-xs mt-1 opacity-75" style={{ color: theme.textMuted }}>Atendimentos do passado que ainda estão abertos</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="liquid-glass-close w-9 h-9 shrink-0" style={{ color: theme.textPrimary }}>
-            <X className="w-4 h-4 stroke-[2.4]" />
+          <button type="button" onClick={onClose} aria-label="Fechar" className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 cursor-pointer" style={{ color: theme.textSecondary }}>
+            <X className="w-5 h-5" />
           </button>
         </div>
 

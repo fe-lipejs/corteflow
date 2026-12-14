@@ -9,10 +9,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { RealtimeProvider } from './contexts/RealtimeContext';
 import { IOSStatusBarShield } from './components/ui/IOSStatusBarShield';
-import { initLiquidGlassInteractions } from './lib/liquidGlassInteractions';
-
-// Inicializa física interativa do Liquid Glass iOS 26 (toque, micro-arraste elástico e gelatina)
-initLiquidGlassInteractions();
 
 // Configura a Safe Area superior SOMENTE quando o app está instalado no iPhone (PWA standalone).
 // No site aberto pelo navegador (Desktop, Android ou iPhone Safari), permanece 0px normalmente.

@@ -68,10 +68,10 @@ export default function BookingConfirmationModal({
           type="button"
           onClick={onClose}
           aria-label="Fechar"
-          className="liquid-glass-close absolute top-4 right-4 w-9 h-9 shrink-0"
-          style={{ color: 'var(--theme-text-primary)' }}
+          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-black/5 cursor-pointer"
+          style={{ color: 'var(--theme-text-secondary)' }}
         >
-          <X className="w-4 h-4 stroke-[2.4]" />
+          <X className="w-4 h-4" />
         </button>
 
         {step === 'confirm' ? (

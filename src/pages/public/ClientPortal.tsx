@@ -448,6 +448,14 @@ export default function ClientPortal() {
   const contrast = useMemo(() => getThemeContrastEngine(theme), [theme]);
   useIOSStatusBarColor(theme.bg || (contrast.isDark ? '#0B0B0D' : '#FFFFFF'));
 
+  useEffect(() => {
+    const prev = document.documentElement.getAttribute('data-theme-mode');
+    document.documentElement.setAttribute('data-theme-mode', contrast.isDark ? 'dark' : 'light');
+    return () => {
+      if (prev) document.documentElement.setAttribute('data-theme-mode', prev);
+    };
+  }, [contrast.isDark]);
+
   // ── Favicon ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (settings?.logo_url) {
@@ -1193,10 +1201,10 @@ export default function ClientPortal() {
                 type="button"
                 onClick={() => setRescheduleBooking(null)}
                 aria-label="Fechar"
-                className="liquid-glass-close w-9 h-9 shrink-0"
+                className="p-2 rounded-full hover:bg-black/5 shrink-0 cursor-pointer"
                 style={{ color: theme.textPrimary }}
               >
-                <X className="w-4 h-4 stroke-[2.4]" />
+                <X className="w-5 h-5" />
               </button>
             </div>
             

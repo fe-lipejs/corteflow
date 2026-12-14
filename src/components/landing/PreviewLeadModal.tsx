@@ -272,9 +272,9 @@ export function PreviewLeadModal({ isOpen, onClose }: PreviewLeadModalProps) {
                         setStep(step === 3 ? 2 : 1);
                       }}
                       aria-label="Voltar etapa anterior"
-                      className="liquid-glass-close-dark w-8 h-8 text-white shrink-0"
+                      className="w-8 h-8 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/15 text-white transition-colors cursor-pointer shrink-0"
                     >
-                      <ArrowLeft className="w-4 h-4 stroke-[2.3]" />
+                      <ArrowLeft className="w-4 h-4" />
                     </button>
                   )}
                   <div className="min-w-0">
@@ -292,9 +292,9 @@ export function PreviewLeadModal({ isOpen, onClose }: PreviewLeadModalProps) {
                   type="button"
                   onClick={handleClose}
                   aria-label="Fechar janela"
-                  className="liquid-glass-close-dark w-9 h-9 text-white shrink-0"
+                  className="w-9 h-9 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/15 text-white transition-colors cursor-pointer shrink-0"
                 >
-                  <X className="w-4 h-4 stroke-[2.4]" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 

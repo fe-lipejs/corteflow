@@ -486,10 +486,10 @@ function DemoPreviewModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="liquid-glass-close-dark w-9 h-9 text-white shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/15 text-white transition-colors cursor-pointer shrink-0"
                 aria-label="Fechar demonstração"
               >
-                <X size={16} strokeWidth={2.4} />
+                <X size={18} />
               </button>
             </div>
 
@@ -1384,44 +1384,6 @@ function Footer({ onOpenForm }: { onOpenForm: (source: string) => void }) {
 }
 
 /* =========================================================
-   STICKY MOBILE CTA (APÓS ROLAR A PRIMEIRA TELA)
-   ========================================================= */
-
-function MobileStickyCTA({
-  visible,
-  onOpenForm,
-}: {
-  visible: boolean;
-  onOpenForm: (source: string) => void;
-}) {
-  return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          initial={{ y: 96, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 96, opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          className="rf-sticky-mobile-cta"
-        >
-          <button
-            type="button"
-            onClick={() => onOpenForm('mobile_sticky_cta')}
-            className="rf-sticky-mobile-btn"
-          >
-            <span>Quero minha prévia grátis</span>
-            <ArrowRight size={17} />
-          </button>
-          <span className="rf-sticky-mobile-note">
-            7 dias grátis · Planos a partir de R$ 17,90/mês · Sem compromisso
-          </span>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-/* =========================================================
    MAIN
    ========================================================= */
 
@@ -1432,7 +1394,6 @@ export default function LandingPage() {
 
   const [leadModalOpen, setLeadModalOpen] = useState(false);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
-  const [showMobileSticky, setShowMobileSticky] = useState(false);
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -1443,22 +1404,6 @@ export default function LandingPage() {
 
   useEffect(() => {
     trackLandingView();
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const passedHero = window.scrollY > 440;
-      const finalCtaEl = document.getElementById("cta-final");
-      let nearFinalCta = false;
-      if (finalCtaEl) {
-        const rect = finalCtaEl.getBoundingClientRect();
-        nearFinalCta = rect.top < window.innerHeight * 0.88;
-      }
-      setShowMobileSticky(passedHero && !nearFinalCta);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const handleOpenForm = (source: string) => {
@@ -7400,49 +7345,9 @@ export default function LandingPage() {
             gap: 8px;
           }
 
-          /* Sticky CTA Mobile — Dock flutuante Glassmorphism Apple */
-          .rf-sticky-mobile-cta {
-            display: none;
-          }
           @media (max-width: 768px) {
-            .rf-sticky-mobile-cta {
-              position: fixed;
-              left: 12px;
-              right: 12px;
-              bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-              z-index: 99990;
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              gap: 6px;
-              padding: 10px 12px;
-              border-radius: 24px;
-              background: rgba(18, 18, 24, 0.58);
-              backdrop-filter: saturate(190%) blur(24px);
-              -webkit-backdrop-filter: saturate(190%) blur(24px);
-              border: 1px solid rgba(255, 255, 255, 0.14);
-              box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-            }
-            .rf-sticky-mobile-btn {
-              width: 100%;
-              height: 48px;
-              border-radius: 999px;
-              background: #FF1E8A;
-              color: #FFFFFF;
-              font-size: 14.5px;
-              font-weight: 800;
-              display: inline-flex;
-              align-items: center;
-              justify-content: center;
-              gap: 8px;
-            }
-            .rf-sticky-mobile-note {
-              font-size: 10.5px;
-              color: rgba(255, 255, 255, 0.72);
-              text-align: center;
-            }
             main .rf-footer {
-              padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+              padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px)) !important;
             }
             main .rf-hero .rf-primary-button-lg {
               min-height: 52px !important;
@@ -7515,11 +7420,6 @@ export default function LandingPage() {
 
         <Footer onOpenForm={handleOpenForm} />
       </main>
-
-      <MobileStickyCTA
-        visible={showMobileSticky && !leadModalOpen && !demoModalOpen}
-        onOpenForm={handleOpenForm}
-      />
 
       <PreviewLeadModal
         isOpen={leadModalOpen}

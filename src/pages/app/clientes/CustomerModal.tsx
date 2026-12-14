@@ -128,10 +128,10 @@ export function CustomerModal({ customer, onClose, tenantId }: CustomerModalProp
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="liquid-glass-close w-9 h-9 shrink-0"
-            style={{ color: isLight ? '#0F172A' : theme.textPrimary }}
+            className="p-2 rounded-full transition-colors hover:bg-black/5 cursor-pointer shrink-0"
+            style={{ color: isLight ? '#475569' : theme.textSecondary }}
           >
-            <X className="w-4 h-4 stroke-[2.4]" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 

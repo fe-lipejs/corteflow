@@ -81,10 +81,10 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar"
-                className="liquid-glass-close w-9 h-9 shrink-0 ml-4"
-                style={{ color: theme.textPrimary }}
+                className="p-2 rounded-full transition-colors hover:bg-black/5 cursor-pointer shrink-0 ml-4"
+                style={{ color: theme.textSecondary }}
               >
-                <X className="w-4 h-4 stroke-[2.4]" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 

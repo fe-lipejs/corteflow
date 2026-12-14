@@ -1094,6 +1094,14 @@ export default function PublicStore() {
   useIOSStatusBarColor(theme.bg || (isDark ? "#0B0B0D" : "#F6F7FB"));
 
   useEffect(() => {
+    const prev = document.documentElement.getAttribute("data-theme-mode");
+    document.documentElement.setAttribute("data-theme-mode", isDark ? "dark" : "light");
+    return () => {
+      if (prev) document.documentElement.setAttribute("data-theme-mode", prev);
+    };
+  }, [isDark]);
+
+  useEffect(() => {
     if (storeName) {
       document.title = `${storeName} | Agendamento Online`;
 
@@ -2437,6 +2445,7 @@ export default function PublicStore() {
   return (
     <>
       <div
+        data-theme-mode={isDark ? "dark" : "light"}
         className="min-h-screen selection:bg-amber-500/20 selection:text-amber-300 transition-colors duration-300"
         style={{
           background: canvasBg,
@@ -2473,10 +2482,10 @@ export default function PublicStore() {
                       type="button"
                       onClick={() => setShowModeSelectionFor(null)}
                       aria-label="Fechar"
-                      className="liquid-glass-close w-9 h-9 shrink-0"
-                      style={{ color: theme.textPrimary }}
+                      className="p-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+                      style={{ color: theme.textSecondary }}
                     >
-                      <X className="w-4 h-4 stroke-[2.4]" />
+                      <X className="w-5 h-5" />
                     </button>
                   </div>
                   <p className="text-sm mb-6" style={{ color: theme.textSecondary }}>
@@ -2574,14 +2583,14 @@ export default function PublicStore() {
                       }}
                     />
 
-                    {/* Close Button X (floating on image — 3D Liquid Glass) */}
+                    {/* Close Button X (floating on image) */}
                     <button
                       type="button"
                       onClick={() => setInspectingService(null)}
-                      className="liquid-glass-close-dark absolute top-3.5 right-3.5 w-9 h-9 text-white z-10"
+                      className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full flex items-center justify-center bg-black/55 hover:bg-black/75 backdrop-blur-md text-white transition-colors cursor-pointer z-10"
                       aria-label="Fechar"
                     >
-                      <X className="w-4 h-4 stroke-[2.4]" />
+                      <X className="w-4 h-4" />
                     </button>
 
                     {/* Tags over image */}
@@ -2649,11 +2658,11 @@ export default function PublicStore() {
                     <button
                       type="button"
                       onClick={() => setInspectingService(null)}
-                      className="liquid-glass-close w-9 h-9 shrink-0"
-                      style={{ color: theme.textPrimary }}
+                      className="p-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+                      style={{ color: theme.textSecondary }}
                       aria-label="Fechar"
                     >
-                      <X className="w-4 h-4 stroke-[2.4]" />
+                      <X className="w-5 h-5" />
                     </button>
                   </div>
                 )}
@@ -2835,10 +2844,10 @@ export default function PublicStore() {
                     type="button"
                     onClick={() => setShowMapModal(false)}
                     aria-label="Fechar"
-                    className="liquid-glass-close w-9 h-9 shrink-0"
-                    style={{ color: theme.textPrimary }}
+                    className="p-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+                    style={{ color: theme.textSecondary }}
                   >
-                    <X className="w-4 h-4 stroke-[2.4]" />
+                    <X className="w-5 h-5" />
                   </button>
                 </div>
 
@@ -3012,10 +3021,10 @@ export default function PublicStore() {
                     type="button"
                     onClick={() => setShowInfoSheet(false)}
                     aria-label="Fechar"
-                    className="liquid-glass-close w-8 h-8 shrink-0"
-                    style={{ color: theme.textPrimary }}
+                    className="p-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+                    style={{ color: theme.textSecondary }}
                   >
-                    <X className="w-4 h-4 stroke-[2.4]" />
+                    <X className="w-5 h-5" />
                   </button>
                 </div>
 
@@ -3444,12 +3453,14 @@ export default function PublicStore() {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.94 }}
                   onClick={handleBack}
-                  className="liquid-glass-close w-9 h-9 shrink-0"
+                  className="w-9 h-9 rounded-full flex items-center justify-center border hover:opacity-80 transition-opacity cursor-pointer shrink-0"
                   style={{
                     color: theme.textPrimary,
+                    borderColor: cardBorderColor,
+                    background: isDark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.78)",
                   }}
                 >
-                  <ChevronLeft className="w-4 h-4 stroke-[2.4]" />
+                  <ChevronLeft className="w-5 h-5" />
                 </motion.button>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: accent }}>
@@ -5340,7 +5351,7 @@ export default function PublicStore() {
               )}
             </div>
 
-            {/* ── MOBILE FLOATING IPHONE 17 / iOS 26 LIQUID GLASS DOCK (Step 4) ── */}
+            {/* ── MOBILE FLOATING GLASSMORPHISM DOCK (Step 4) ── */}
             {step === 4 && (
               <div
                 className="lg:hidden fixed inset-x-3 z-40 rounded-[30px] px-4 py-3"
@@ -5488,12 +5499,12 @@ export default function PublicStore() {
                     setAddServiceFeedback(null);
                   }}
                   aria-label="Fechar"
-                  className="liquid-glass-close w-9 h-9 shrink-0"
+                  className="p-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer shrink-0"
                   style={{
-                    color: theme.textPrimary,
+                    color: theme.textSecondary,
                   }}
                 >
-                  <X className="w-4 h-4 stroke-[2.4]" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
@@ -5728,10 +5739,10 @@ export default function PublicStore() {
                   type="button"
                   onClick={() => setShowInfoModal(false)}
                   aria-label="Fechar"
-                  className="liquid-glass-close w-9 h-9 shrink-0"
-                  style={{ color: theme.textPrimary }}
+                  className="p-2 rounded-full hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+                  style={{ color: theme.textSecondary }}
                 >
-                  <X className="w-4 h-4 stroke-[2.4]" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 

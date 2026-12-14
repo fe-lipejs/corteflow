@@ -453,6 +453,7 @@ function applyThemeToDOM(tokens: ThemeTokens) {
   // ── Apple iOS 26 / iPhone 17 Liquid Glass Tokens (inspirado em iOS 26 real) ──
   // Light: cristal leitoso luminoso com aro branco especular e refração suave sem ficar cinza.
   // Dark: vidro fumê profundo com leve realce de brilho interno e borda prismática sutil.
+  root.setAttribute('data-theme-mode', isLight ? 'light' : 'dark');
   root.style.setProperty(
     '--glass-canvas-bg',
     isLight
@@ -525,37 +526,6 @@ function applyThemeToDOM(tokens: ThemeTokens) {
     '--glass-pill-bg',
     isLight ? `color-mix(in srgb, ${tokens.cardBg} 78%, transparent)` : 'rgba(255, 255, 255, 0.09)'
   );
-  // Botões circulares em Liquid Glass realista (como o "X" e controles de navegação do iOS 26)
-  // Corpo límpido "de água": transparência cristalina com brilho especular nas bordas e sombra flutuante
-  root.style.setProperty(
-    '--glass-close-bg',
-    isLight
-      ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.16) 52%, rgba(255, 255, 255, 0.34) 100%)'
-      : 'linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 54%, rgba(255, 255, 255, 0.12) 100%)'
-  );
-  root.style.setProperty(
-    '--glass-close-bg-pressed',
-    isLight
-      ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 54%, rgba(255, 255, 255, 0.24) 100%)'
-      : 'linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 54%, rgba(255, 255, 255, 0.18) 100%)'
-  );
-  root.style.setProperty(
-    '--glass-close-border',
-    isLight ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.28)'
-  );
-  root.style.setProperty(
-    '--glass-close-shadow',
-    isLight
-      ? 'inset 0 1.5px 1px rgba(255, 255, 255, 0.98), inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.72), inset 1.5px 0 1.5px rgba(255, 255, 255, 0.65), inset -1.5px 0 1.5px rgba(255, 255, 255, 0.65), 0 8px 22px -6px rgba(15, 23, 42, 0.20), 0 1.5px 3px rgba(15, 23, 42, 0.07)'
-      : 'inset 0 1.5px 1px rgba(255, 255, 255, 0.56), inset 0 -1px 1.5px rgba(255, 255, 255, 0.16), inset 1px 0 1px rgba(255, 255, 255, 0.2), inset -1px 0 1px rgba(255, 255, 255, 0.2), 0 8px 22px -6px rgba(0, 0, 0, 0.62), 0 2px 6px rgba(0, 0, 0, 0.3)'
-  );
-  root.style.setProperty(
-    '--glass-close-shadow-pressed',
-    isLight
-      ? 'inset 0 1.5px 1.5px rgba(255, 255, 255, 1), inset 0 -1.5px 2px rgba(255, 255, 255, 0.85), inset 0 0 12px rgba(255, 255, 255, 0.55), 0 16px 34px -8px rgba(15, 23, 42, 0.26), 0 2px 6px rgba(15, 23, 42, 0.08)'
-      : 'inset 0 1.5px 1.2px rgba(255, 255, 255, 0.75), inset 0 -1.5px 2px rgba(255, 255, 255, 0.24), inset 0 0 14px rgba(255, 255, 255, 0.14), 0 16px 34px -8px rgba(0, 0, 0, 0.65), 0 3px 8px rgba(0, 0, 0, 0.3)'
-  );
-  root.style.setProperty('--glass-close-spec', isLight ? '0.88' : '0.48');
   root.style.setProperty(
     '--glass-overlay-scrim',
     isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(0, 0, 0, 0.54)'

@@ -361,10 +361,10 @@ export default function MonthCalendarModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Fechar"
-                  className="liquid-glass-close w-9 h-9 shrink-0"
-                  style={{ color: theme.textPrimary }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center transition-opacity hover:opacity-75 cursor-pointer"
+                  style={{ color: theme.textSecondary }}
                 >
-                  <X className="w-4 h-4 stroke-[2.4]" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
@@ -622,10 +622,10 @@ export default function MonthCalendarModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Fechar"
-                  className="liquid-glass-close w-9 h-9 shrink-0"
-                  style={{ color: theme.textPrimary }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center transition-opacity hover:opacity-75 cursor-pointer"
+                  style={{ color: theme.textSecondary }}
                 >
-                  <X className="w-4 h-4 stroke-[2.4]" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>

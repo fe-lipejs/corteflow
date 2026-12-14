@@ -179,12 +179,12 @@ export default function AppLayout() {
       .getRegistration()
       .then((reg) => {
         if (reg) {
-          reg.update().catch(() => {});
+          reg.update().catch(() => { });
         } else {
-          navigator.serviceWorker.register('/service-worker.js', { scope: '/' }).catch(() => {});
+          navigator.serviceWorker.register('/service-worker.js', { scope: '/' }).catch(() => { });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const handleServiceWorkerMessage = (event: MessageEvent) => {
       if (event.data?.type === 'RAFFROS_NOTIFICATION_CLICK' && event.data?.url) {
@@ -210,7 +210,7 @@ export default function AppLayout() {
             tenantId: tenant.id,
           },
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     const initialTimer = setTimeout(triggerScheduledNotifications, 4000);
@@ -308,8 +308,8 @@ export default function AppLayout() {
     );
   }
 
-  const displayName = role === 'professional' && professionalProfile?.name 
-    ? professionalProfile.name 
+  const displayName = role === 'professional' && professionalProfile?.name
+    ? professionalProfile.name
     : profile?.full_name || 'Usuário';
 
   const initials = displayName
@@ -367,10 +367,10 @@ export default function AppLayout() {
           borderBottom: '1px solid var(--glass-border-subtle, var(--theme-border))',
           boxShadow: 'var(--glass-specular), 0 8px 24px -12px rgba(15, 23, 42, 0.06)',
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
-          height: 'calc(4.5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          height: 'calc(4rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
-        <div 
+        <div
           onClick={() => {
             setIsMobileMenuOpen(false);
             navigate('/admin');
@@ -381,7 +381,7 @@ export default function AppLayout() {
           {tenantSettings?.logo_url ? (
             <img src={tenantSettings.logo_url} alt="Logo do Salão" className="w-8 h-8 rounded-full object-cover border" style={{ borderColor: theme.border }} />
           ) : (
-            <div 
+            <div
               className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
               style={{ background: theme.accent, color: theme.textInverse }}
             >
@@ -397,9 +397,9 @@ export default function AppLayout() {
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label={isMobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
             style={{ color: theme.textPrimary }}
-            className="liquid-glass-close w-10 h-10 shrink-0"
+            className="p-2 rounded-xl hover:bg-black/5 transition-colors cursor-pointer shrink-0"
           >
-            {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
       </div>
@@ -415,9 +415,8 @@ export default function AppLayout() {
 
       {/* Sidebar (Desktop fixed & Mobile Drawer — Posicionado abaixo da faixa de blur do iOS 26 no iPhone) */}
       <aside
-        className={`flex flex-col fixed left-2.5 bottom-2.5 top-[calc(var(--app-safe-top,env(safe-area-inset-top,0px))+0.5rem)] md:top-4 md:left-4 md:bottom-auto md:h-[calc(100vh-32px)] z-50 transition-all duration-500 rounded-[30px] overflow-hidden ${
-          isMobileMenuOpen ? 'translate-x-0 opacity-100' : '-translate-x-[112%] opacity-0 md:opacity-100 md:translate-x-0'
-        }`}
+        className={`flex flex-col fixed left-2.5 bottom-2.5 top-[calc(var(--app-safe-top,env(safe-area-inset-top,0px))+0.5rem)] md:top-4 md:left-4 md:bottom-auto md:h-[calc(100vh-32px)] z-50 transition-all duration-500 rounded-[30px] overflow-hidden ${isMobileMenuOpen ? 'translate-x-0 opacity-100' : '-translate-x-[112%] opacity-0 md:opacity-100 md:translate-x-0'
+          }`}
         style={{
           width: '268px',
           background: 'var(--glass-surface-strong, var(--theme-sidebar-bg))',
@@ -434,7 +433,7 @@ export default function AppLayout() {
             borderColor: 'var(--glass-border-subtle, var(--theme-sidebar-border))',
           }}
         >
-          <div 
+          <div
             onClick={() => {
               setIsMobileMenuOpen(false);
               navigate('/admin');
@@ -445,7 +444,7 @@ export default function AppLayout() {
             {tenantSettings?.logo_url ? (
               <img src={tenantSettings.logo_url} alt="Logo do Salão" className="w-9 h-9 rounded-full object-cover border group-hover:scale-105 transition-transform" style={{ borderColor: theme.border }} />
             ) : (
-              <div 
+              <div
                 className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0 group-hover:scale-105 transition-transform"
                 style={{ background: theme.accent, color: theme.textInverse }}
               >
@@ -459,25 +458,25 @@ export default function AppLayout() {
               </span>
             </div>
           </div>
-          {/* Close button for mobile inside drawer — 3D Liquid Glass estilo iOS 26 */}
+          {/* Close button for mobile inside drawer */}
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(false)}
             aria-label="Fechar menu"
-            className="md:hidden liquid-glass-close w-9 h-9 shrink-0"
-            style={{ color: theme.textPrimary }}
+            className="md:hidden p-2 rounded-xl hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+            style={{ color: theme.textSecondary }}
           >
-            <X className="w-4 h-4 stroke-[2.4]" />
+            <X className="w-5 h-5" />
           </button>
           <div className="hidden md:block">
             <NotificationBell align="sidebar" />
           </div>
         </div>
-        
+
         {/* Switch Tenant Button */}
         {memberships && memberships.length > 1 && (
           <div className="px-4 py-3 border-b" style={{ borderColor: theme.sidebarBorder }}>
-            <button 
+            <button
               onClick={() => navigate('/select-tenant')}
               className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-medium transition-colors cursor-pointer"
               style={{ background: 'rgba(255,255,255,0.05)', color: theme.textSecondary, border: `1px solid ${theme.border}` }}
@@ -497,8 +496,7 @@ export default function AppLayout() {
               end={item.end}
               onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all ${
-                  isActive ? 'font-bold shadow-sm' : 'opacity-80 hover:opacity-100'
+                `flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all ${isActive ? 'font-bold shadow-sm' : 'opacity-80 hover:opacity-100'
                 }`
               }
               style={({ isActive }) => ({
@@ -527,7 +525,7 @@ export default function AppLayout() {
         {/* User profile footer - Clicável para voltar a /admin */}
         <div className="p-4 border-t" style={{ borderColor: theme.sidebarBorder }}>
           <div className="flex items-center justify-between">
-            <div 
+            <div
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 navigate('/admin');
@@ -535,7 +533,7 @@ export default function AppLayout() {
               className="flex items-center gap-2 truncate cursor-pointer group hover:opacity-85 transition-opacity"
               title="Ir para a tela inicial do Admin (Visão Geral)"
             >
-              <div 
+              <div
                 className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform"
                 style={{ background: theme.accent, color: theme.textInverse }}
               >
@@ -546,8 +544,8 @@ export default function AppLayout() {
                 <p className="text-xs leading-tight truncate" style={{ color: theme.textMuted }}>{role === 'professional' ? 'Profissional' : tenant.name}</p>
               </div>
             </div>
-            <button 
-              onClick={handleSignOut} 
+            <button
+              onClick={handleSignOut}
               className="ml-2 transition-opacity hover:opacity-80 cursor-pointer"
               style={{ color: theme.textMuted }}
             >
@@ -558,10 +556,10 @@ export default function AppLayout() {
       </aside>
 
       {/* Main Content */}
-      <main 
+      <main
         className="app-main-content flex-1 min-w-0 max-w-full overflow-x-hidden min-h-screen md:pt-4 md:ml-[280px] md:pr-4 md:pb-4 transition-all flex flex-col"
         style={{
-          paddingTop: 'calc(5.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          paddingTop: 'calc(4.5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div

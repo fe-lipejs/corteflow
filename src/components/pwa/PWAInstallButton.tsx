@@ -201,9 +201,10 @@ export function PWAInstallButton({
                   type="button"
                   onClick={() => setShowModal(false)}
                   aria-label="Fechar"
-                  className={`${isDark ? 'liquid-glass-close-dark text-white' : 'liquid-glass-close text-slate-900'} w-9 h-9 shrink-0`}
+                  className="w-8 h-8 rounded-full flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                  style={{ color: isDark ? '#FFFFFF' : '#0F172A' }}
                 >
-                  <X className="w-4 h-4 stroke-[2.4]" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 

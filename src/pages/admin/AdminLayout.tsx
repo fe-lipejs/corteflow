@@ -65,10 +65,9 @@ function NavItemComponent({ item, onClick, externalBadge }: { item: NavItem; onC
       end={item.to === '/platform'}
       onClick={onClick}
       className={({ isActive }) =>
-        `group flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${
-          isActive
-            ? 'bg-emerald-500/10 text-emerald-400 font-semibold shadow-xs border border-emerald-500/25'
-            : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
+        `group flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${isActive
+          ? 'bg-emerald-500/10 text-emerald-400 font-semibold shadow-xs border border-emerald-500/25'
+          : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
         }`
       }
     >
@@ -158,7 +157,7 @@ export default function AdminLayout() {
         className="app-mobile-topbar md:hidden fixed top-0 left-0 right-0 bg-[#09090c]/95 border-b border-white/10 z-40 flex items-center justify-between px-4 shadow-xl backdrop-blur-xl"
         style={{
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
-          height: 'calc(4.5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          height: 'calc(4rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div className="flex items-center gap-2">
@@ -170,9 +169,9 @@ export default function AdminLayout() {
         <button
           onClick={() => setIsMobileOpen(!isMobileOpen)}
           aria-label="Abrir menu do Super Admin"
-          className="liquid-glass-close-dark w-10 h-10 text-zinc-100"
+          className="p-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
         >
-          {isMobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          {isMobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
 
@@ -199,9 +198,9 @@ export default function AdminLayout() {
           <button
             onClick={() => setIsMobileOpen(false)}
             aria-label="Fechar menu"
-            className="md:hidden liquid-glass-close-dark w-9 h-9 text-zinc-200 hover:text-white shrink-0"
+            className="md:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4 stroke-[2.4]" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -214,17 +213,17 @@ export default function AdminLayout() {
               </p>
               <div className="space-y-0.5">
                 {group.items.map(item => {
-                  const badge = (item as any).badgeKey === 'notifications' 
+                  const badge = (item as any).badgeKey === 'notifications'
                     ? (unreadCount > 0 ? unreadCount : undefined)
                     : (item as any).badgeKey === 'support'
                       ? (unreadSupportCount > 0 ? unreadSupportCount : undefined)
                       : undefined;
                   return (
-                    <NavItemComponent 
-                      key={item.to} 
-                      item={item} 
+                    <NavItemComponent
+                      key={item.to}
+                      item={item}
                       onClick={() => setIsMobileOpen(false)}
-                      externalBadge={badge} 
+                      externalBadge={badge}
                     />
                   );
                 })}
@@ -263,44 +262,44 @@ export default function AdminLayout() {
       <main
         className="app-main-content flex-1 min-w-0 max-w-full overflow-x-hidden w-full min-h-screen md:ml-[270px] flex flex-col md:pt-4 md:pr-4 md:pb-4 transition-all"
         style={{
-          paddingTop: 'calc(5.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          paddingTop: 'calc(4.5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div className="flex-1 min-h-0 bg-[#0B0B0F]/70 backdrop-blur-3xl md:rounded-3xl border border-transparent md:border-white/10 shadow-2xl overflow-hidden flex flex-col relative">
-          
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 h-14 bg-[#0B0B0F]/80 backdrop-blur-md border-b border-white/5 hidden md:flex items-center justify-between px-8">
-          {/* Breadcrumb */}
-          <BreadcrumbFromPath />
 
-          {/* Right: greeting */}
-          <p className="text-sm text-zinc-400">
-            {getGreeting()},{' '}
-            <span className="text-zinc-100 font-semibold">{firstName}.</span>
-          </p>
-        </header>
+          {/* Top Header */}
+          <header className="sticky top-0 z-30 h-14 bg-[#0B0B0F]/80 backdrop-blur-md border-b border-white/5 hidden md:flex items-center justify-between px-8">
+            {/* Breadcrumb */}
+            <BreadcrumbFromPath />
 
-        {/* Page Content */}
-        <div className="flex-1 min-w-0 w-full p-4 sm:p-6 md:p-8 pt-6 md:pt-8 max-w-screen-2xl">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
-        </div>
+            {/* Right: greeting */}
+            <p className="text-sm text-zinc-400">
+              {getGreeting()},{' '}
+              <span className="text-zinc-100 font-semibold">{firstName}.</span>
+            </p>
+          </header>
 
-        {/* Footer */}
-        <footer className="px-8 py-4 border-t border-white/5 flex items-center justify-between mt-auto bg-black/20">
-          <p className="text-xs text-zinc-500">Raffros Corteflow · Admin Console</p>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-zinc-400 border border-white/10">v2.0.0</span>
-        </footer>
-        
+          {/* Page Content */}
+          <div className="flex-1 min-w-0 w-full p-4 sm:p-6 md:p-8 pt-6 md:pt-8 max-w-screen-2xl">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <Outlet />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Footer */}
+          <footer className="px-8 py-4 border-t border-white/5 flex items-center justify-between mt-auto bg-black/20">
+            <p className="text-xs text-zinc-500">Raffros Corteflow · Admin Console</p>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-zinc-400 border border-white/10">v2.0.0</span>
+          </footer>
+
         </div>
       </main>
     </div>

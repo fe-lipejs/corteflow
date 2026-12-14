@@ -477,12 +477,12 @@ export const StripeLivePaymentSection = forwardRef<
                 type="button"
                 onClick={handleCancelPixModal}
                 aria-label="Fechar"
-                className="liquid-glass-close w-8 h-8 shrink-0"
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/5 transition-colors cursor-pointer shrink-0"
                 style={{
-                  color: textPrimary,
+                  color: textSecondary,
                 }}
               >
-                <X className="w-4 h-4 stroke-[2.4]" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
