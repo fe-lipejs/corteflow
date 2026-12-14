@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useTenantSlug } from "../../hooks/useTenantSlug";
 import { useLockBodyScroll } from "../../hooks/useLockBodyScroll";
+import { useIOSStatusBarColor } from "../../components/ui/IOSStatusBarShield";
 import { getTenantPortalUrl, getTenantPublicUrl, getTenantSuccessUrl } from "../../lib/tenantUrl";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -1089,6 +1090,8 @@ export default function PublicStore() {
   const contrast = useMemo(() => getThemeContrastEngine(theme), [theme]);
   const isDark = contrast.isDark;
   const storeName = settings?.fantasy_name || tenant?.name || "";
+
+  useIOSStatusBarColor(theme.bg || (isDark ? "#0B0B0D" : "#F6F7FB"));
 
   useEffect(() => {
     if (storeName) {
@@ -2439,6 +2442,7 @@ export default function PublicStore() {
           background: canvasBg,
           color: theme.textPrimary,
           fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif",
+          paddingTop: "var(--app-safe-top, env(safe-area-inset-top, 0px))",
         }}
       >
         {/* MAP MODAL */}

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Quote, RefreshCw, Share2 } from 'l
 import { SpotifyGlyph } from '../components/SpotifyMoodCard';
 import { usePageTracking } from '../hooks/usePageTracking';
 import { trackEvent } from '../lib/analytics';
+import { useIOSStatusBarColor } from '../components/ui/IOSStatusBarShield';
 
 /* ============================================================
    /playlist — "No som da casa"
@@ -161,6 +162,7 @@ function Eyebrow({ children, onLight = false }: { children: React.ReactNode; onL
 }
 
 export default function PlaylistPage() {
+    useIOSStatusBarColor('#09090e');
     usePageTracking();
     const reduce = useReducedMotion();
     const [index, setIndex] = useState(() => Math.floor(Math.random() * VERSOS.length));

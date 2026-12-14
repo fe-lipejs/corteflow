@@ -5,6 +5,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff, Shield, CheckCircle2, X, KeyRound, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { normalizeBrazilianPhone } from '../lib/phoneUtils';
+import { useIOSStatusBarColor } from '../components/ui/IOSStatusBarShield';
 
 export default function Login() {
   const { t } = useTranslation();
@@ -19,6 +20,8 @@ export default function Login() {
   // Super Admin Mode state
   const [isSuperAdminMode, setIsSuperAdminMode] = useState(false);
   const [logoClicks, setLogoClicks] = useState(0);
+
+  useIOSStatusBarColor(isSuperAdminMode ? '#000000' : '#121215');
 
   const handleLogoClick = (e: React.MouseEvent) => {
     e.preventDefault();

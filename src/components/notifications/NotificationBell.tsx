@@ -230,10 +230,10 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
               style={{
                 ...(panelPos.isMobile
                   ? {
-                      top: 'calc(4.75rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+                      top: 'calc(5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
                       left: '1rem',
                       right: '1rem',
-                      maxHeight: 'calc(100dvh - 6rem - var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+                      maxHeight: 'calc(100dvh - 6.25rem - var(--app-safe-top, env(safe-area-inset-top, 0px)))',
                     }
                   : {
                       top: `${panelPos.top}px`,

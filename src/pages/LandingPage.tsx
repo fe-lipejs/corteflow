@@ -15,6 +15,7 @@ import {
 import { usePageTracking } from '../hooks/usePageTracking';
 import { useAttentionTracker } from '../hooks/useAttentionTracker';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { useIOSStatusBarColor } from '../components/ui/IOSStatusBarShield';
 import { PreviewLeadModal } from '../components/landing/PreviewLeadModal';
 import {
   RAFFROS_ADS_WHATSAPP,
@@ -1425,6 +1426,7 @@ function MobileStickyCTA({
    ========================================================= */
 
 export default function LandingPage() {
+  useIOSStatusBarColor('#121215');
   usePageTracking();
   useAttentionTracker();
 

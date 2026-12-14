@@ -21,6 +21,7 @@ export function useLockBodyScroll(isLocked: boolean) {
       const docEl = document.documentElement;
       const body = document.body;
 
+      docEl.setAttribute('data-scroll-locked', 'true');
       docEl.style.overflow = 'hidden';
       docEl.style.overscrollBehavior = 'none';
       body.style.overflow = 'hidden';
@@ -39,6 +40,7 @@ export function useLockBodyScroll(isLocked: boolean) {
         const docEl = document.documentElement;
         const body = document.body;
 
+        docEl.removeAttribute('data-scroll-locked');
         docEl.style.overflow = '';
         docEl.style.overscrollBehavior = '';
         body.style.overflow = '';

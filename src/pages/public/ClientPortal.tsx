@@ -28,6 +28,7 @@ import { getTenantPublicUrl } from '../../lib/tenantUrl';
 import { useTenantPortalTheme } from '../../hooks/useTenantPortalTheme';
 import { PortalLoadingScreen } from '../../components/public/PortalLoadingScreen';
 import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
+import { useIOSStatusBarColor } from '../../components/ui/IOSStatusBarShield';
 
 const formatDuration = (minutes: number | null | undefined): string => {
   if (!minutes || minutes <= 0) return '';
@@ -445,6 +446,7 @@ export default function ClientPortal() {
   }, [settings?.theme_preset, settings?.custom_palette]);
   
   const contrast = useMemo(() => getThemeContrastEngine(theme), [theme]);
+  useIOSStatusBarColor(theme.bg || (contrast.isDark ? '#0B0B0D' : '#FFFFFF'));
 
   // ── Favicon ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -712,7 +714,10 @@ export default function ClientPortal() {
   const cardBorderColor = isDark ? theme.cardBorder : "#E5E7EB";
 
   const storeHeader = (
-    <div className="relative mb-6">
+    <div
+      className="relative mb-6"
+      style={{ paddingTop: "var(--app-safe-top, env(safe-area-inset-top, 0px))" }}
+    >
       {/* Cover Banner */}
       <div className="relative w-full h-44 sm:h-52 shrink-0 overflow-hidden bg-neutral-900">
         {settings?.banner_url ? (

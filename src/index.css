@@ -280,52 +280,266 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   border-radius: 9999px;
 }
 
-/* Botão circular 3D realista em Liquid Glass (X de fechar, voltar e hambúrguer estilo iOS 26) */
-.liquid-glass-close {
-  background: var(--glass-close-bg);
-  backdrop-filter: saturate(205%) blur(20px) brightness(1.06);
-  -webkit-backdrop-filter: saturate(205%) blur(20px) brightness(1.06);
-  border: 1px solid var(--glass-close-border);
-  box-shadow: var(--glass-close-shadow);
-  border-radius: 9999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, box-shadow 0.16s ease;
-}
-
-.liquid-glass-close:hover {
-  filter: brightness(1.04);
-  transform: scale(1.04);
-}
-
-.liquid-glass-close:active {
-  transform: scale(0.93);
-}
-
-/* Variante escura fixa para modais com tema sempre escuro (Landing Page / Super Admin) */
+/* ─── iOS 26 Liquid Glass — botões circulares (X de fechar, voltar, sino, hambúrguer) ───
+   Camadas, como no vidro líquido real do iPhone:
+   1) corpo translúcido "de água" (pouco blur + saturação + brilho, deixando o fundo aparecer)
+   2) borda fina de luz (rim) + sombra suave flutuante
+   3) ::before → reflexo especular que acompanha o dedo (--lg-x / --lg-y)
+   4) ::after  → franja iridescente (arco-íris) que aparece ao tocar, como a lente do iOS 26
+   Ao tocar: o vidro "incha" com mola (scale 1.16), fica mais límpido e, ao soltar,
+   balança como gelatina (lg-jelly). Controlado por src/lib/liquidGlassInteractions.ts */
+.liquid-glass-close,
 .liquid-glass-close-dark {
-  background: radial-gradient(125% 125% at 28% 20%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.15) 100%) !important;
-  backdrop-filter: saturate(210%) blur(20px) brightness(1.12) !important;
-  -webkit-backdrop-filter: saturate(210%) blur(20px) brightness(1.12) !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.45), inset 1px 0 1px rgba(255, 255, 255, 0.22), inset 0 -1.5px 2px rgba(0, 0, 0, 0.50), 0 8px 18px -4px rgba(0, 0, 0, 0.55) !important;
+  --lg-x: 32%;
+  --lg-y: 0%;
+  --lg-angle: 210deg;
+  --lg-tx: 0px;
+  --lg-ty: 0px;
+  --lg-sx: 1.16;
+  --lg-sy: 1.16;
+  isolation: isolate;
   border-radius: 9999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.35s ease,
+    background 0.35s ease,
+    filter 0.35s ease;
+  will-change: transform;
 }
 
-.liquid-glass-close-dark:hover {
-  filter: brightness(1.08);
-  transform: scale(1.04);
+/* Só define "relative" quando o botão não usa absolute/fixed/sticky (preserva o posicionamento existente) */
+.liquid-glass-close:not(.absolute):not(.fixed):not(.sticky),
+.liquid-glass-close-dark:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
 }
 
+/* Corpo do vidro (aspecto límpido de água — deixa cores e formas refratarem atrás) */
+.liquid-glass-close {
+  --lg-spec-opacity: var(--glass-close-spec, 0.88);
+  background: var(--glass-close-bg);
+  backdrop-filter: blur(5px) saturate(210%) brightness(1.06) contrast(1.02);
+  -webkit-backdrop-filter: blur(5px) saturate(210%) brightness(1.06) contrast(1.02);
+  border: 0.75px solid var(--glass-close-border);
+  box-shadow: var(--glass-close-shadow);
+}
+
+/* Variante escura fixa para fundos sempre escuros ou fotos (Landing Page / Super Admin / imagem de serviço) */
+.liquid-glass-close-dark {
+  --lg-spec-opacity: 0.52;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.19) 0%, rgba(255, 255, 255, 0.05) 54%, rgba(255, 255, 255, 0.13) 100%) !important;
+  backdrop-filter: blur(7px) saturate(215%) brightness(1.14) !important;
+  -webkit-backdrop-filter: blur(7px) saturate(215%) brightness(1.14) !important;
+  border: 0.75px solid rgba(255, 255, 255, 0.32) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.18),
+    inset 1px 0 1px rgba(255, 255, 255, 0.22),
+    inset -1px 0 1px rgba(255, 255, 255, 0.22),
+    0 8px 22px -6px rgba(0, 0, 0, 0.62),
+    0 2px 6px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Reflexo especular (luz líquida que escorre no vidro e segue o toque) */
+.liquid-glass-close::before,
+.liquid-glass-close-dark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(135% 85% at var(--lg-x) var(--lg-y), rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.24) 34%, transparent 60%),
+    radial-gradient(90% 55% at 50% 116%, rgba(255, 255, 255, 0.52) 0%, transparent 68%);
+  opacity: var(--lg-spec-opacity);
+  transition: opacity 0.28s ease;
+}
+
+/* Franja prismática (arco-íris) na borda da gota — suave em repouso, acende ao tocar/arrastar */
+.liquid-glass-close::after,
+.liquid-glass-close-dark::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  background: conic-gradient(
+    from var(--lg-angle),
+    rgba(255, 64, 160, 0.08) 0deg,
+    rgba(255, 64, 160, 0.82) 52deg,
+    rgba(255, 206, 64, 0.78) 110deg,
+    rgba(64, 255, 190, 0.78) 170deg,
+    rgba(64, 170, 255, 0.85) 232deg,
+    rgba(170, 90, 255, 0.78) 292deg,
+    rgba(255, 64, 160, 0.08) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.22;
+  filter: blur(0.45px);
+  transition: opacity 0.28s ease;
+}
+
+.liquid-glass-close > svg,
+.liquid-glass-close-dark > svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Hover apenas em mouse (evita "hover preso" no iPhone) */
+@media (hover: hover) and (pointer: fine) {
+  .liquid-glass-close:hover,
+  .liquid-glass-close-dark:hover {
+    transform: translate3d(0, 0, 0) scale(1.06);
+    filter: brightness(1.04);
+  }
+  .liquid-glass-close:hover::after,
+  .liquid-glass-close-dark:hover::after {
+    opacity: 0.48;
+  }
+}
+
+/* Estado pressionado / micro-arraste: a gota incha com mola, acompanha o dedo e acende a refração prismática */
+.liquid-glass-close.lg-pressed,
+.liquid-glass-close:active,
+.liquid-glass-close-dark.lg-pressed,
 .liquid-glass-close-dark:active {
-  transform: scale(0.93);
+  --lg-spec-opacity: 1;
+  transform: translate3d(var(--lg-tx, 0px), var(--lg-ty, 0px), 0) scale(var(--lg-sx, 1.16), var(--lg-sy, 1.16));
+  filter: brightness(1.06) saturate(1.18);
+  transition:
+    transform 0.14s cubic-bezier(0.2, 0.9, 0.25, 1.25),
+    box-shadow 0.2s ease,
+    background 0.2s ease,
+    filter 0.2s ease;
+}
+
+.liquid-glass-close.lg-pressed,
+.liquid-glass-close:active {
+  background: var(--glass-close-bg-pressed, var(--glass-close-bg));
+  box-shadow: var(--glass-close-shadow-pressed, var(--glass-close-shadow));
+}
+
+.liquid-glass-close-dark.lg-pressed,
+.liquid-glass-close-dark:active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 56%, rgba(255, 255, 255, 0.18) 100%) !important;
+  box-shadow:
+    inset 0 1.5px 1.2px rgba(255, 255, 255, 0.78),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.26),
+    inset 0 0 14px rgba(255, 255, 255, 0.14),
+    0 16px 34px -8px rgba(0, 0, 0, 0.65),
+    0 3px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+.liquid-glass-close.lg-pressed::after,
+.liquid-glass-close:active::after,
+.liquid-glass-close-dark.lg-pressed::after,
+.liquid-glass-close-dark:active::after {
+  opacity: 0.92;
+}
+
+.liquid-glass-close.lg-pressed > svg,
+.liquid-glass-close:active > svg,
+.liquid-glass-close-dark.lg-pressed > svg,
+.liquid-glass-close-dark:active > svg {
+  transform: scale(1.1);
+}
+
+/* Ao soltar: balanço fluido de água/gelatina, como a lente do iOS 26 */
+.liquid-glass-close.lg-release,
+.liquid-glass-close-dark.lg-release {
+  animation: lg-jelly 0.62s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes lg-jelly {
+  0% { transform: translate3d(0, 0, 0) scale(1.16); }
+  38% { transform: translate3d(0, 0, 0) scale(0.93, 0.96); }
+  62% { transform: translate3d(0, 0, 0) scale(1.05, 1.03); }
+  82% { transform: translate3d(0, 0, 0) scale(0.99); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Tamanho confortável no celular (padrão WhatsApp iOS 26: bolha de 46px com ícone nítido de 22px) */
+@media (max-width: 768px) {
+  .liquid-glass-close,
+  .liquid-glass-close-dark {
+    min-width: 46px;
+    min-height: 46px;
+  }
+
+  .liquid-glass-close > svg,
+  .liquid-glass-close-dark > svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 2.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-glass-close,
+  .liquid-glass-close-dark,
+  .liquid-glass-close > svg,
+  .liquid-glass-close-dark > svg {
+    transition: none;
+  }
+
+  .liquid-glass-close.lg-release,
+  .liquid-glass-close-dark.lg-release {
+    animation: none;
+  }
+}
+
+/* ─── Proteção da barra de status do iPhone (SOMENTE app instalado na Tela de Início / PWA iOS) ───
+   No iPhone com o app instalado (display-mode: standalone), o iOS 26 desfoca o conteúdo
+   que passa por baixo do relógio/bateria. No site normal (desktop, Android ou navegador)
+   a faixa fica oculta (display: none) e nada muda no layout. */
+.ios-status-shield {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--app-safe-top, 0px);
+  z-index: 100000;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ios-status-tint, transparent), var(--ios-status-tint, transparent)),
+    var(--ios-status-bg, var(--theme-bg, #ffffff));
+  transition: opacity 0.25s ease;
+}
+
+html[data-ios-standalone="true"] .ios-status-shield {
+  display: block;
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    .ios-status-shield {
+      display: block;
+    }
+  }
+}
+
+/* Com um popup aberto (scroll travado), a faixa some para não cortar o fundo desfocado do popup */
+html[data-scroll-locked] .ios-status-shield {
+  opacity: 0;
 }
 
 /* ─── Themed Inputs ────────────────────────────────────────────────────────── */
@@ -572,21 +786,15 @@ input[type="time"].themed-input {
   line-height: 1.5;
 }
 
-/* ─── Safe Area Top (iOS Notch / Dynamic Island / Status Bar & Android) ────── */
+/* ─── Safe Area Top (ativo SOMENTE no app instalado no iPhone / PWA standalone) ────── */
 :root {
-  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-top: 0px;
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* No iPhone (Safari, WebView do Instagram/WhatsApp ou PWA instalado, especialmente iOS 26+),
-   garante folga abaixo da Dynamic Island + faixa de blur superior do sistema para que o cabeçalho,
-   o menu hambúrguer e o botão X de fechar nunca fiquem na zona morta não-clicável */
+/* Aplica folga superior exclusivamente quando o app está instalado na Tela de Início do iPhone
+   (display-mode: standalone). No site aberto no navegador (Desktop, Android ou Safari) fica 0px. */
 @supports (-webkit-touch-callout: none) {
-  @media (max-width: 768px) {
-    :root {
-      --app-safe-top: max(env(safe-area-inset-top, 0px), 64px);
-    }
-  }
   @media (display-mode: standalone) {
     :root {
       --app-safe-top: max(env(safe-area-inset-top, 0px), 66px);
@@ -596,7 +804,7 @@ input[type="time"].themed-input {
 
 .app-mobile-topbar {
   padding-top: var(--app-safe-top, 0px);
-  height: calc(4.25rem + var(--app-safe-top, 0px));
+  height: calc(4.5rem + var(--app-safe-top, 0px));
 }
 
 .app-mobile-drawer-header {
@@ -605,7 +813,7 @@ input[type="time"].themed-input {
 
 @media (max-width: 767px) {
   .app-main-content {
-    padding-top: calc(5rem + var(--app-safe-top, 0px)) !important;
+    padding-top: calc(5.25rem + var(--app-safe-top, 0px)) !important;
   }
 }
 

@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, ChevronLeft, CheckCircle2, Upload, Image, Scissors, MapPin, AtSign, Phone as PhoneIcon, FileText, Sparkles, Star, Mail, Loader2, ArrowRight } from 'lucide-react';
 import { normalizeBrazilianPhone, formatPhoneMask } from '../lib/phoneUtils';
+import { useIOSStatusBarColor } from '../components/ui/IOSStatusBarShield';
 
 const ACCENT = '#FF1E8A';
 const ACCENT_HOVER = '#D9006C';
@@ -53,6 +54,7 @@ export const formatSlugWhileTyping = (text: string) => {
 };
 
 export default function Onboarding() {
+  useIOSStatusBarColor('#F8FAFC');
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

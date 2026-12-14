@@ -11,6 +11,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../integrations/supabase/client';
 import { useAdminNotifications } from '../../hooks/useAdminNotifications';
 import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
+import { useIOSStatusBarColor } from '../../components/ui/IOSStatusBarShield';
 
 interface NavItem {
   to: string;
@@ -98,6 +99,7 @@ export default function AdminLayout() {
   const { unreadCount, unreadSupportCount } = useAdminNotifications();
 
   useLockBodyScroll(isMobileOpen);
+  useIOSStatusBarColor('#09090c');
 
   useEffect(() => {
     setIsMobileOpen(false);
@@ -109,16 +111,20 @@ export default function AdminLayout() {
       .then(({ data }) => { if (data) setProfile(data); });
   }, [user]);
 
-  // Garantir Safe Area no iOS 26+ (evita que o topo e hambúrguer fiquem na zona de blur superior do iPhone)
+  // Garantir Safe Area superior SOMENTE no app instalado no iPhone (PWA standalone)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone;
-    if (isIOS) {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as any).standalone);
+    if (isIOS && isStandalone) {
+      document.documentElement.setAttribute('data-ios-standalone', 'true');
       document.documentElement.style.setProperty(
         '--app-safe-top',
-        isStandalone ? 'max(env(safe-area-inset-top, 0px), 66px)' : 'max(env(safe-area-inset-top, 0px), 64px)'
+        'max(env(safe-area-inset-top, 0px), 66px)'
       );
+    } else {
+      document.documentElement.removeAttribute('data-ios-standalone');
+      document.documentElement.style.setProperty('--app-safe-top', '0px');
     }
   }, []);
 
@@ -152,7 +158,7 @@ export default function AdminLayout() {
         className="app-mobile-topbar md:hidden fixed top-0 left-0 right-0 bg-[#09090c]/95 border-b border-white/10 z-40 flex items-center justify-between px-4 shadow-xl backdrop-blur-xl"
         style={{
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
-          height: 'calc(4.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          height: 'calc(4.5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div className="flex items-center gap-2">
@@ -257,7 +263,7 @@ export default function AdminLayout() {
       <main
         className="app-main-content flex-1 min-w-0 max-w-full overflow-x-hidden w-full min-h-screen md:ml-[270px] flex flex-col md:pt-4 md:pr-4 md:pb-4 transition-all"
         style={{
-          paddingTop: 'calc(5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          paddingTop: 'calc(5.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div className="flex-1 min-h-0 bg-[#0B0B0F]/70 backdrop-blur-3xl md:rounded-3xl border border-transparent md:border-white/10 shadow-2xl overflow-hidden flex flex-col relative">

@@ -3,8 +3,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight, KeyRound, Loader2 } from 'lucide-react';
+import { useIOSStatusBarColor } from '../components/ui/IOSStatusBarShield';
 
 export default function RedefinirSenha() {
+  useIOSStatusBarColor('#121215');
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

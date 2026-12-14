@@ -8,17 +8,27 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { RealtimeProvider } from './contexts/RealtimeContext';
+import { IOSStatusBarShield } from './components/ui/IOSStatusBarShield';
+import { initLiquidGlassInteractions } from './lib/liquidGlassInteractions';
 
-// Configura globalmente a Safe Area do iPhone logo no boot (Landing Page, Login, Cadastro, Playlist e Painel)
+// Inicializa física interativa do Liquid Glass iOS 26 (toque, micro-arraste elástico e gelatina)
+initLiquidGlassInteractions();
+
+// Configura a Safe Area superior SOMENTE quando o app está instalado no iPhone (PWA standalone).
+// No site aberto pelo navegador (Desktop, Android ou iPhone Safari), permanece 0px normalmente.
 if (typeof window !== 'undefined') {
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as any).standalone);
-  if (isIOS) {
+  if (isIOS && isStandalone) {
+    document.documentElement.setAttribute('data-ios-standalone', 'true');
     document.documentElement.style.setProperty(
       '--app-safe-top',
-      isStandalone ? 'max(env(safe-area-inset-top, 0px), 66px)' : 'max(env(safe-area-inset-top, 0px), 64px)'
+      'max(env(safe-area-inset-top, 0px), 66px)'
     );
+  } else {
+    document.documentElement.removeAttribute('data-ios-standalone');
+    document.documentElement.style.setProperty('--app-safe-top', '0px');
   }
 }
 
@@ -63,6 +73,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
+        <IOSStatusBarShield />
         <AuthProvider>
           <RealtimeProvider>
             <AppRoutes />

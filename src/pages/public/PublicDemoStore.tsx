@@ -33,6 +33,7 @@ import {
 import { format, addDays, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import toast from 'react-hot-toast';
+import { useIOSStatusBarColor } from '../../components/ui/IOSStatusBarShield';
 import { demoPortalsService } from '../../services/demoPortalsService';
 import type { DemoPortal, DemoService, DemoProfessional } from '../../types/demoPortal';
 import { useTenantPortalTheme } from '../../hooks/useTenantPortalTheme';
@@ -131,6 +132,7 @@ interface DemoClientBooking {
 }
 
 export default function PublicDemoStore() {
+  useIOSStatusBarColor('#070707');
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -1124,7 +1126,10 @@ export default function PublicDemoStore() {
   return (
     <div className="min-h-screen bg-[#070707] text-white font-sans antialiased selection:bg-amber-500 selection:text-black">
       {/* ── Top Bar Discreta com Selo de Demonstração ── */}
-      <header className="sticky top-0 z-40 bg-[#070707]/90 backdrop-blur-md border-b border-[#1a1a1a] px-4 py-2.5">
+      <header
+        className="sticky top-0 z-40 bg-[#070707]/90 backdrop-blur-md border-b border-[#1a1a1a] px-4 py-2.5"
+        style={{ paddingTop: 'calc(0.625rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))' }}
+      >
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span

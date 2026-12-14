@@ -17,6 +17,7 @@ import { RefreshCw } from 'lucide-react';
 import { TenantSelectorModal } from '../../components/TenantSelectorModal';
 import { DismissibleToaster } from '../../components/notifications/DismissibleToaster';
 import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
+import { useIOSStatusBarColor } from '../../components/ui/IOSStatusBarShield';
 
 export default function AppLayout() {
   const { signOut, tenant, profile, loading, role, professionalPermissions, professionalProfile, memberships, pendingTenantSelection } = useAuth();
@@ -30,6 +31,7 @@ export default function AppLayout() {
 
   // Bloqueia o scroll de fundo no iPhone/Android enquanto a gaveta mobile estiver aberta
   useLockBodyScroll(isMobileMenuOpen);
+  useIOSStatusBarColor(theme.sidebarBg || theme.bg);
 
   // ── Raffros Analytics: Admin Panel Session, Page Views & Active Dwell Time ──
   const adminDwellRef = useRef<ActiveDwellTracker>(new ActiveDwellTracker(60000));
@@ -151,16 +153,20 @@ export default function AppLayout() {
     }
   }, [tenant?.language, i18n]);
 
-  // Garantir Safe Area no iOS (evita que o topo misture com relógio, bateria, Dynamic Island e notch)
+  // Garantir Safe Area superior SOMENTE no app instalado no iPhone (PWA standalone)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone;
-    if (isIOS) {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as any).standalone);
+    if (isIOS && isStandalone) {
+      document.documentElement.setAttribute('data-ios-standalone', 'true');
       document.documentElement.style.setProperty(
         '--app-safe-top',
-        isStandalone ? 'max(env(safe-area-inset-top, 0px), 66px)' : 'max(env(safe-area-inset-top, 0px), 64px)'
+        'max(env(safe-area-inset-top, 0px), 66px)'
       );
+    } else {
+      document.documentElement.removeAttribute('data-ios-standalone');
+      document.documentElement.style.setProperty('--app-safe-top', '0px');
     }
   }, []);
 
@@ -361,7 +367,7 @@ export default function AppLayout() {
           borderBottom: '1px solid var(--glass-border-subtle, var(--theme-border))',
           boxShadow: 'var(--glass-specular), 0 8px 24px -12px rgba(15, 23, 42, 0.06)',
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
-          height: 'calc(4.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          height: 'calc(4.5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div 
@@ -555,7 +561,7 @@ export default function AppLayout() {
       <main 
         className="app-main-content flex-1 min-w-0 max-w-full overflow-x-hidden min-h-screen md:pt-4 md:ml-[280px] md:pr-4 md:pb-4 transition-all flex flex-col"
         style={{
-          paddingTop: 'calc(5rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
+          paddingTop: 'calc(5.25rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
       >
         <div
