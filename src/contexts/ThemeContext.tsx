@@ -450,75 +450,87 @@ function applyThemeToDOM(tokens: ThemeTokens) {
   root.style.setProperty('--theme-scrollbar-thumb', tokens.scrollbarThumb);
   root.style.setProperty('--theme-scrollbar-track', tokens.scrollbarTrack);
 
-  // ── Apple iOS 26 / iPhone 17 Liquid Glass Tokens (bright crystal in light mode, obsidian in dark) ──
+  // ── Apple iOS 26 / iPhone 17 Liquid Glass Tokens (inspirado em iOS 26 real) ──
+  // Light: cristal leitoso luminoso com aro branco especular e refração suave sem ficar cinza.
+  // Dark: vidro fumê profundo com leve realce de brilho interno e borda prismática sutil.
   root.style.setProperty(
     '--glass-canvas-bg',
     isLight
-      ? `radial-gradient(ellipse 85% 55% at 12% -5%, color-mix(in srgb, ${tokens.accent} 6%, transparent), transparent 62%), radial-gradient(ellipse 70% 50% at 92% 18%, color-mix(in srgb, ${tokens.accent} 4%, transparent), transparent 60%), ${tokens.bg}`
-      : `radial-gradient(ellipse 85% 55% at 15% -5%, color-mix(in srgb, ${tokens.accent} 14%, transparent), transparent 62%), radial-gradient(ellipse 65% 48% at 90% 20%, color-mix(in srgb, ${tokens.accent} 9%, transparent), transparent 58%), ${tokens.bg}`
+      ? `radial-gradient(ellipse 80% 50% at 10% -6%, color-mix(in srgb, ${tokens.accent} 8%, transparent), transparent 60%), radial-gradient(ellipse 65% 45% at 92% 16%, color-mix(in srgb, ${tokens.accent} 5%, transparent), transparent 58%), ${tokens.bg}`
+      : `radial-gradient(ellipse 85% 55% at 15% -5%, color-mix(in srgb, ${tokens.accent} 16%, transparent), transparent 62%), radial-gradient(ellipse 65% 48% at 90% 20%, color-mix(in srgb, ${tokens.accent} 10%, transparent), transparent 58%), ${tokens.bg}`
   );
   root.style.setProperty(
     '--glass-surface',
     isLight
-      ? `color-mix(in srgb, ${tokens.cardBg} 88%, transparent)`
-      : `color-mix(in srgb, ${tokens.cardBg} 68%, transparent)`
+      ? `color-mix(in srgb, ${tokens.cardBg} 76%, transparent)`
+      : `color-mix(in srgb, ${tokens.cardBg} 66%, transparent)`
   );
   root.style.setProperty(
     '--glass-surface-strong',
     isLight
-      ? `color-mix(in srgb, ${tokens.cardBg} 94%, transparent)`
-      : `color-mix(in srgb, ${tokens.cardBg} 84%, transparent)`
+      ? `color-mix(in srgb, ${tokens.cardBg} 82%, transparent)`
+      : `color-mix(in srgb, ${tokens.cardBg} 78%, transparent)`
   );
   root.style.setProperty(
     '--glass-surface-subtle',
     isLight
-      ? `color-mix(in srgb, ${tokens.cardBg} 62%, transparent)`
+      ? `color-mix(in srgb, ${tokens.cardBg} 58%, transparent)`
       : `rgba(255, 255, 255, 0.05)`
   );
   root.style.setProperty(
     '--glass-border',
-    isLight
-      ? `color-mix(in srgb, ${tokens.border} 65%, rgba(15, 23, 42, 0.06))`
-      : 'rgba(255, 255, 255, 0.14)'
+    isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.16)'
   );
   root.style.setProperty(
     '--glass-border-subtle',
     isLight
-      ? `color-mix(in srgb, ${tokens.border} 58%, transparent)`
-      : 'rgba(255, 255, 255, 0.10)'
+      ? `color-mix(in srgb, ${tokens.border} 52%, rgba(15, 23, 42, 0.06))`
+      : 'rgba(255, 255, 255, 0.11)'
   );
   root.style.setProperty(
     '--glass-specular',
     isLight
-      ? 'inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.025)'
-      : 'inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.25)'
+      ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.85), inset 0 1.5px 1px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(255, 255, 255, 0.55)'
+      : 'inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.30)'
   );
   root.style.setProperty(
     '--glass-shadow',
     isLight
-      ? '0 10px 28px -12px rgba(15, 23, 42, 0.07), 0 2px 8px -2px rgba(15, 23, 42, 0.035)'
+      ? '0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.035)'
       : '0 18px 44px -14px rgba(0, 0, 0, 0.55), 0 2px 10px -2px rgba(0, 0, 0, 0.35)'
   );
   root.style.setProperty(
     '--glass-shadow-float',
     isLight
-      ? '0 22px 52px -16px rgba(15, 23, 42, 0.14), 0 4px 16px -4px rgba(15, 23, 42, 0.05)'
+      ? '0 20px 50px -12px rgba(15, 23, 42, 0.14), 0 4px 16px -4px rgba(15, 23, 42, 0.05)'
       : '0 28px 64px -16px rgba(0, 0, 0, 0.72), 0 4px 18px -4px rgba(0, 0, 0, 0.45)'
   );
   root.style.setProperty(
+    '--glass-backdrop',
+    isLight
+      ? 'saturate(185%) blur(24px) brightness(1.05)'
+      : 'saturate(200%) blur(26px) brightness(1.08)'
+  );
+  root.style.setProperty(
+    '--glass-backdrop-strong',
+    isLight
+      ? 'saturate(195%) blur(30px) brightness(1.06)'
+      : 'saturate(210%) blur(32px) brightness(1.10)'
+  );
+  root.style.setProperty(
     '--glass-input-bg',
-    isLight ? `color-mix(in srgb, ${tokens.inputBg} 86%, transparent)` : 'rgba(255, 255, 255, 0.06)'
+    isLight ? `color-mix(in srgb, ${tokens.inputBg} 76%, transparent)` : 'rgba(255, 255, 255, 0.06)'
   );
   root.style.setProperty(
     '--glass-pill-bg',
-    isLight ? `color-mix(in srgb, ${tokens.cardBg} 88%, transparent)` : 'rgba(255, 255, 255, 0.08)'
+    isLight ? `color-mix(in srgb, ${tokens.cardBg} 78%, transparent)` : 'rgba(255, 255, 255, 0.09)'
   );
   root.style.setProperty(
     '--glass-overlay-scrim',
-    isLight ? 'rgba(15, 23, 42, 0.24)' : 'rgba(0, 0, 0, 0.66)'
+    isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(0, 0, 0, 0.54)'
   );
-  root.style.setProperty('--glass-blur', '22px');
-  root.style.setProperty('--glass-blur-strong', '28px');
+  root.style.setProperty('--glass-blur', '24px');
+  root.style.setProperty('--glass-blur-strong', '30px');
 
   // Also update body background directly for immediate visual feedback
   document.body.style.background = tokens.bg;

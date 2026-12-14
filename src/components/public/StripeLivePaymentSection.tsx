@@ -414,19 +414,23 @@ export const StripeLivePaymentSection = forwardRef<
             <div
               onClick={handleCancelPixModal}
               className="absolute inset-0 backdrop-blur-md"
-              style={{ background: isDark ? "rgba(0, 0, 0, 0.68)" : "rgba(15, 23, 42, 0.28)" }}
+              style={{ background: isDark ? "rgba(0, 0, 0, 0.56)" : "rgba(15, 23, 42, 0.14)" }}
             />
 
             <div
-              className="relative w-full max-w-md rounded-t-[30px] sm:rounded-[30px] overflow-hidden flex flex-col max-h-[92dvh]"
+              className="relative w-full max-w-md rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col max-h-[92dvh]"
               style={{
-                background: isDark ? "rgba(20, 20, 24, 0.90)" : "rgba(255, 255, 255, 0.94)",
-                backdropFilter: "saturate(200%) blur(32px)",
-                WebkitBackdropFilter: "saturate(200%) blur(32px)",
-                border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.08)"}`,
+                background: isDark ? "rgba(22, 22, 28, 0.86)" : "rgba(255, 255, 255, 0.84)",
+                backdropFilter: isDark
+                  ? "saturate(210%) blur(32px) brightness(1.10)"
+                  : "saturate(195%) blur(30px) brightness(1.06)",
+                WebkitBackdropFilter: isDark
+                  ? "saturate(210%) blur(32px) brightness(1.10)"
+                  : "saturate(195%) blur(30px) brightness(1.06)",
+                border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(15, 23, 42, 0.08)"}`,
                 boxShadow: isDark
-                  ? "inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 28px 64px -16px rgba(0, 0, 0, 0.75)"
-                  : "inset 0 1px 0 rgba(255, 255, 255, 1), 0 28px 64px -16px rgba(15, 23, 42, 0.22)",
+                  ? "inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 28px 64px -16px rgba(0, 0, 0, 0.75)"
+                  : "inset 0 0 0 1px rgba(255, 255, 255, 0.88), inset 0 1.5px 1px rgba(255, 255, 255, 1), 0 24px 56px -14px rgba(15, 23, 42, 0.16)",
                 color: textPrimary,
                 paddingBottom: "env(safe-area-inset-bottom, 0px)",
               }}

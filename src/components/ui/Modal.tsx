@@ -59,11 +59,11 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className={`relative w-full ${maxWidthClass} rounded-[26px] flex flex-col overflow-hidden max-h-[85dvh] sm:max-h-[85vh] mt-auto sm:mt-0`}
+            className={`relative w-full ${maxWidthClass} rounded-[30px] flex flex-col overflow-hidden max-h-[85dvh] sm:max-h-[85vh] mt-auto sm:mt-0`}
             style={{
               background: 'var(--glass-surface-strong, var(--theme-card-bg))',
-              backdropFilter: 'saturate(200%) blur(32px)',
-              WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+              backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
+              WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
               border: '1px solid var(--glass-border, var(--theme-border))',
               boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
             }}

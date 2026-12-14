@@ -167,17 +167,16 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
 
       {isOpen && (
         <div
-          className={`absolute ${
-            align === 'sidebar'
+          className={`absolute ${align === 'sidebar'
               ? 'left-0 md:left-full md:top-0 md:ml-3 mt-2 md:mt-0'
               : align === 'left'
-              ? 'left-0 mt-2'
-              : 'right-0 mt-2'
-          } w-80 sm:w-96 rounded-[24px] overflow-hidden z-[100]`}
+                ? 'left-0 mt-2'
+                : 'right-0 mt-2'
+            } w-80 sm:w-96 rounded-[24px] overflow-hidden z-[100]`}
           style={{
             background: 'var(--glass-surface-strong, var(--theme-bg))',
-            backdropFilter: 'saturate(200%) blur(32px)',
-            WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+            backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
+            WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
             border: '1px solid var(--glass-border, var(--theme-border))',
             boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
           }}
@@ -298,14 +297,14 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
                     actionFeedback.type === 'success'
                       ? 'rgba(16,185,129,0.12)'
                       : actionFeedback.type === 'info'
-                      ? `${theme.accent}14`
-                      : 'rgba(239,68,68,0.12)',
+                        ? `${theme.accent}14`
+                        : 'rgba(239,68,68,0.12)',
                   borderColor:
                     actionFeedback.type === 'success'
                       ? 'rgba(16,185,129,0.3)'
                       : actionFeedback.type === 'info'
-                      ? `${theme.accent}35`
-                      : 'rgba(239,68,68,0.3)',
+                        ? `${theme.accent}35`
+                        : 'rgba(239,68,68,0.3)',
                   color: theme.textPrimary,
                 }}
               >
@@ -316,8 +315,8 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps = {}
                       actionFeedback.type === 'success'
                         ? '#10B981'
                         : actionFeedback.type === 'info'
-                        ? theme.accent
-                        : '#EF4444',
+                          ? theme.accent
+                          : '#EF4444',
                   }}
                 />
                 <span className="flex-1">{actionFeedback.message}</span>

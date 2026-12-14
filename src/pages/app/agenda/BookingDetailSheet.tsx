@@ -187,8 +187,8 @@ export default function BookingDetailSheet({
         className="fixed inset-x-0 top-[5.5rem] bottom-0 md:top-0 md:right-0 md:left-auto md:bottom-0 z-[100] flex flex-col w-full md:w-[480px] rounded-t-[28px] md:rounded-l-[28px] md:rounded-tr-none overflow-hidden overscroll-contain"
         style={{
           background: 'var(--glass-surface-strong, var(--theme-bg))',
-          backdropFilter: 'saturate(200%) blur(32px)',
-          WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+          backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
+          WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
           borderTop: '1px solid var(--glass-border, var(--theme-border))',
           borderLeft: '1px solid var(--glass-border, var(--theme-border))',
           boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',

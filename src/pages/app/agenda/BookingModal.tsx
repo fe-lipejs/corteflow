@@ -619,11 +619,11 @@ export default function BookingModal({
       style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.24))' }}
     >
       <div
-        className="relative w-full max-w-lg md:rounded-[28px] rounded-t-[28px] flex flex-col h-full max-h-full md:h-auto md:max-h-[90dvh] overflow-hidden"
+        className="relative w-full max-w-lg md:rounded-[30px] rounded-t-[30px] flex flex-col h-full max-h-full md:h-auto md:max-h-[90dvh] overflow-hidden"
         style={{
           background: 'var(--glass-surface-strong, var(--theme-card-bg))',
-          backdropFilter: 'saturate(200%) blur(32px)',
-          WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+          backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
+          WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
           border: '1px solid var(--glass-border, var(--theme-border))',
           boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',

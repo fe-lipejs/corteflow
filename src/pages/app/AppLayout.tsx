@@ -340,10 +340,9 @@ export default function AppLayout() {
 
   return (
     <div
-      className="min-h-screen flex overflow-x-hidden max-w-full"
+      className="min-h-screen flex overflow-x-hidden max-w-full md:bg-fixed"
       style={{
         background: 'var(--glass-canvas-bg, var(--theme-bg))',
-        backgroundAttachment: 'fixed',
       }}
     >
       <DismissibleToaster />
@@ -353,10 +352,10 @@ export default function AppLayout() {
         className="app-mobile-topbar md:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4"
         style={{
           background: 'var(--glass-surface-strong, var(--theme-sidebar-bg))',
-          backdropFilter: 'saturate(210%) blur(28px)',
-          WebkitBackdropFilter: 'saturate(210%) blur(28px)',
+          backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
+          WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
           borderBottom: '1px solid var(--glass-border-subtle, var(--theme-border))',
-          boxShadow: 'var(--glass-specular), 0 8px 24px -12px rgba(15, 23, 42, 0.08)',
+          boxShadow: 'var(--glass-specular), 0 8px 24px -12px rgba(15, 23, 42, 0.06)',
           paddingTop: 'var(--app-safe-top, env(safe-area-inset-top, 0px))',
           height: 'calc(4rem + var(--app-safe-top, env(safe-area-inset-top, 0px)))',
         }}
@@ -389,25 +388,25 @@ export default function AppLayout() {
         </div>
       </div>
 
-      {/* Mobile Backdrop Overlay */}
+      {/* Mobile Backdrop Overlay (soft iOS 26 frost mist in light mode, dark veil in dark mode) */}
       {isMobileMenuOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 backdrop-blur-sm transition-opacity"
-          style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.26))' }}
+          className="md:hidden fixed inset-0 z-[45] backdrop-blur-md transition-opacity"
+          style={{ background: 'var(--glass-overlay-scrim, rgba(15, 23, 42, 0.12))' }}
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
-      {/* Sidebar (Desktop fixed & Mobile Drawer) */}
+      {/* Sidebar (Desktop fixed & Mobile Drawer — Floating iOS 26 Sheet/Menu) */}
       <aside
-        className={`flex flex-col fixed top-0 left-0 md:top-4 md:left-4 h-full md:h-[calc(100vh-32px)] z-50 md:z-50 transition-all duration-500 md:rounded-[28px] ${
-          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        className={`flex flex-col fixed top-2 left-2 bottom-2 md:top-4 md:left-4 md:bottom-auto md:h-[calc(100vh-32px)] z-50 transition-all duration-500 rounded-[30px] overflow-hidden ${
+          isMobileMenuOpen ? 'translate-x-0 opacity-100' : '-translate-x-[110%] opacity-0 md:opacity-100 md:translate-x-0'
         }`}
         style={{
-          width: '260px',
+          width: '264px',
           background: 'var(--glass-surface-strong, var(--theme-sidebar-bg))',
-          backdropFilter: 'saturate(200%) blur(32px)',
-          WebkitBackdropFilter: 'saturate(200%) blur(32px)',
+          backdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
+          WebkitBackdropFilter: 'var(--glass-backdrop-strong, saturate(195%) blur(30px) brightness(1.06))',
           border: '1px solid var(--glass-border, var(--theme-sidebar-border))',
           boxShadow: 'var(--glass-specular), var(--glass-shadow-float)',
         }}
@@ -549,11 +548,11 @@ export default function AppLayout() {
         }}
       >
         <div
-          className="p-4 md:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden flex-1 flex flex-col rounded-none md:rounded-[28px] border border-transparent"
+          className="p-4 md:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden flex-1 flex flex-col rounded-none md:rounded-[30px] border border-transparent"
           style={{
             background: 'var(--glass-surface-subtle, transparent)',
-            backdropFilter: 'saturate(170%) blur(18px)',
-            WebkitBackdropFilter: 'saturate(170%) blur(18px)',
+            backdropFilter: 'var(--glass-backdrop, saturate(185%) blur(20px) brightness(1.05))',
+            WebkitBackdropFilter: 'var(--glass-backdrop, saturate(185%) blur(20px) brightness(1.05))',
             borderColor: 'var(--glass-border-subtle, transparent)',
             boxShadow: 'var(--glass-specular), var(--glass-shadow)',
           }}

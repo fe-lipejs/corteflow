@@ -1139,37 +1139,45 @@ export default function PublicStore() {
     }
   }, [storeName, settings]);
 
-  // Apple iOS 26 / iPhone 17 Liquid Glass tokens (strictly respects theme + custom palette + accent)
+  // Apple iOS 26 / iPhone 17 Liquid Glass tokens (inspirado diretamente em iOS 26 real)
   const canvasBg = isDark
     ? `radial-gradient(ellipse 90% 55% at 50% -10%, color-mix(in srgb, ${accent} 16%, transparent), transparent 62%), ${theme.bg}`
-    : `radial-gradient(ellipse 95% 55% at 50% -8%, color-mix(in srgb, ${accent} 7%, transparent), transparent 60%), radial-gradient(ellipse 65% 45% at 95% 45%, color-mix(in srgb, ${accent} 4%, transparent), transparent 60%), ${theme.bg || "#F6F7FB"}`;
+    : `radial-gradient(ellipse 95% 55% at 50% -8%, color-mix(in srgb, ${accent} 8%, transparent), transparent 60%), radial-gradient(ellipse 65% 45% at 95% 45%, color-mix(in srgb, ${accent} 5%, transparent), transparent 60%), ${theme.bg || "#F6F7FB"}`;
   const sidebarBackground = isDark
-    ? `color-mix(in srgb, ${theme.sidebarBg || "#141414"} 78%, transparent)`
-    : `color-mix(in srgb, ${theme.sidebarBg || "#FFFFFF"} 90%, transparent)`;
+    ? `color-mix(in srgb, ${theme.sidebarBg || "#141414"} 74%, transparent)`
+    : `color-mix(in srgb, ${theme.sidebarBg || "#FFFFFF"} 80%, transparent)`;
   const cardBackground = isDark
-    ? `color-mix(in srgb, ${theme.cardBg || "#141414"} 70%, transparent)`
-    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 88%, transparent)`;
+    ? `color-mix(in srgb, ${theme.cardBg || "#141414"} 66%, transparent)`
+    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 78%, transparent)`;
   const cardBorderColor = isDark
-    ? "rgba(255, 255, 255, 0.13)"
-    : `color-mix(in srgb, ${theme.border || "#E2E8F0"} 65%, rgba(15, 23, 42, 0.06))`;
+    ? "rgba(255, 255, 255, 0.14)"
+    : `color-mix(in srgb, ${theme.border || "#E2E8F0"} 52%, rgba(15, 23, 42, 0.06))`;
   const cardShadowStyle = isDark
-    ? "inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px -12px rgba(0, 0, 0, 0.52)"
-    : "inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 10px 28px -12px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.035)";
-  const modalScrimBg = isDark ? "rgba(0, 0, 0, 0.66)" : "rgba(15, 23, 42, 0.24)";
+    ? "inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 14px 36px -12px rgba(0, 0, 0, 0.52)"
+    : "inset 0 0 0 1px rgba(255, 255, 255, 0.86), inset 0 1.5px 1px rgba(255, 255, 255, 1), 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.035)";
+  const modalScrimBg = isDark ? "rgba(0, 0, 0, 0.54)" : "rgba(15, 23, 42, 0.12)";
   const glassCardBackdrop: React.CSSProperties = {
-    backdropFilter: "saturate(185%) blur(22px)",
-    WebkitBackdropFilter: "saturate(185%) blur(22px)",
+    backdropFilter: isDark
+      ? "saturate(200%) blur(26px) brightness(1.08)"
+      : "saturate(185%) blur(24px) brightness(1.05)",
+    WebkitBackdropFilter: isDark
+      ? "saturate(200%) blur(26px) brightness(1.08)"
+      : "saturate(185%) blur(24px) brightness(1.05)",
   };
   const glassSheetStyle: React.CSSProperties = {
     background: isDark
-      ? `color-mix(in srgb, ${theme.cardBg || "#141418"} 88%, transparent)`
-      : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 94%, transparent)`,
-    backdropFilter: "saturate(200%) blur(32px)",
-    WebkitBackdropFilter: "saturate(200%) blur(32px)",
-    border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.08)"}`,
+      ? `color-mix(in srgb, ${theme.cardBg || "#141418"} 82%, transparent)`
+      : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 84%, transparent)`,
+    backdropFilter: isDark
+      ? "saturate(210%) blur(32px) brightness(1.10)"
+      : "saturate(195%) blur(30px) brightness(1.06)",
+    WebkitBackdropFilter: isDark
+      ? "saturate(210%) blur(32px) brightness(1.10)"
+      : "saturate(195%) blur(30px) brightness(1.06)",
+    border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(15, 23, 42, 0.08)"}`,
     boxShadow: isDark
-      ? "inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 28px 64px -16px rgba(0, 0, 0, 0.72)"
-      : "inset 0 1px 0 rgba(255, 255, 255, 1), 0 24px 56px -16px rgba(15, 23, 42, 0.18)",
+      ? "inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 28px 64px -16px rgba(0, 0, 0, 0.72)"
+      : "inset 0 0 0 1px rgba(255, 255, 255, 0.88), inset 0 1.5px 1px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(255, 255, 255, 0.6), 0 20px 50px -12px rgba(15, 23, 42, 0.14)",
   };
 
   const storeAddress = useMemo(() => {
@@ -2444,7 +2452,8 @@ export default function PublicStore() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                className="absolute inset-0 backdrop-blur-md"
+                style={{ background: modalScrimBg }}
                 onClick={() => setShowModeSelectionFor(null)}
               />
               <motion.div
@@ -2477,8 +2486,11 @@ export default function PublicStore() {
                         setShowModeSelectionFor(null);
                         setStep(2);
                       }}
-                      className="flex items-center gap-4 p-4 rounded-2xl border hover:border-transparent transition-all"
-                      style={{ borderColor: cardBorderColor, background: theme.inputBg }}
+                      className="flex items-center gap-4 p-4 rounded-2xl border hover:border-transparent transition-all cursor-pointer"
+                      style={{
+                        borderColor: cardBorderColor,
+                        background: isDark ? "rgba(255,255,255,0.05)" : "rgba(248, 250, 252, 0.72)",
+                      }}
                     >
                       <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accent}15`, color: accent }}>
                         <Store className="w-5 h-5" />
@@ -2495,8 +2507,11 @@ export default function PublicStore() {
                         setShowModeSelectionFor(null);
                         // Don't advance to step 2; the wizard will appear.
                       }}
-                      className="flex items-center gap-4 p-4 rounded-2xl border hover:border-transparent transition-all"
-                      style={{ borderColor: cardBorderColor, background: theme.inputBg }}
+                      className="flex items-center gap-4 p-4 rounded-2xl border hover:border-transparent transition-all cursor-pointer"
+                      style={{
+                        borderColor: cardBorderColor,
+                        background: isDark ? "rgba(255,255,255,0.05)" : "rgba(248, 250, 252, 0.72)",
+                      }}
                     >
                       <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accent}15`, color: accent }}>
                         <Home className="w-5 h-5" />
@@ -3383,12 +3398,16 @@ export default function PublicStore() {
                 style={{
                   borderColor: cardBorderColor,
                   background: isDark
-                    ? `color-mix(in srgb, ${theme.bg} 80%, transparent)`
-                    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 88%, transparent)`,
-                  backdropFilter: "saturate(190%) blur(26px)",
-                  WebkitBackdropFilter: "saturate(190%) blur(26px)",
+                    ? `color-mix(in srgb, ${theme.bg} 74%, transparent)`
+                    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 78%, transparent)`,
+                  backdropFilter: isDark
+                    ? "saturate(200%) blur(28px) brightness(1.08)"
+                    : "saturate(190%) blur(26px) brightness(1.06)",
+                  WebkitBackdropFilter: isDark
+                    ? "saturate(200%) blur(28px) brightness(1.08)"
+                    : "saturate(190%) blur(26px) brightness(1.06)",
                   boxShadow: isDark
-                    ? "inset 0 -1px 0 rgba(255,255,255,0.06), 0 8px 24px -12px rgba(0,0,0,0.5)"
+                    ? "inset 0 -1px 0 rgba(255,255,255,0.08), 0 8px 24px -12px rgba(0,0,0,0.5)"
                     : "inset 0 1px 0 rgba(255,255,255,1), 0 6px 20px -12px rgba(15,23,42,0.07)",
                 }}
               >
@@ -5311,21 +5330,25 @@ export default function PublicStore() {
               )}
             </div>
 
-            {/* ── MOBILE FLOATING IPHONE 17 LIQUID GLASS DOCK (Step 4) ── */}
+            {/* ── MOBILE FLOATING IPHONE 17 / iOS 26 LIQUID GLASS DOCK (Step 4) ── */}
             {step === 4 && (
               <div
-                className="lg:hidden fixed inset-x-3 z-40 rounded-[28px] px-4 py-3"
+                className="lg:hidden fixed inset-x-3 z-40 rounded-[30px] px-4 py-3"
                 style={{
                   bottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
                   background: isDark
-                    ? `color-mix(in srgb, ${theme.sidebarBg || "#141418"} 82%, transparent)`
-                    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 90%, transparent)`,
-                  backdropFilter: "saturate(200%) blur(28px)",
-                  WebkitBackdropFilter: "saturate(200%) blur(28px)",
+                    ? `color-mix(in srgb, ${theme.sidebarBg || "#141418"} 78%, transparent)`
+                    : `color-mix(in srgb, ${theme.cardBg || "#FFFFFF"} 80%, transparent)`,
+                  backdropFilter: isDark
+                    ? "saturate(210%) blur(32px) brightness(1.10)"
+                    : "saturate(195%) blur(28px) brightness(1.06)",
+                  WebkitBackdropFilter: isDark
+                    ? "saturate(210%) blur(32px) brightness(1.10)"
+                    : "saturate(195%) blur(28px) brightness(1.06)",
                   border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(15, 23, 42, 0.08)"}`,
                   boxShadow: isDark
-                    ? "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 20px 44px -10px rgba(0, 0, 0, 0.65)"
-                    : "inset 0 1px 0 rgba(255, 255, 255, 1), 0 18px 40px -10px rgba(15, 23, 42, 0.14)",
+                    ? "inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 20px 44px -10px rgba(0, 0, 0, 0.65)"
+                    : "inset 0 0 0 1px rgba(255, 255, 255, 0.88), inset 0 1.5px 1px rgba(255, 255, 255, 1), 0 18px 40px -10px rgba(15, 23, 42, 0.14)",
                 }}
               >
                 <div className="max-w-xl mx-auto space-y-2.5">
@@ -5435,7 +5458,7 @@ export default function PublicStore() {
               {/* Cabeçalho */}
               <div
                 className="px-6 pt-5 pb-4 border-b flex items-start justify-between gap-4 shrink-0"
-                style={{ borderColor: isDark ? "rgba(255,255,255,0.07)" : "#F1F5F9" }}
+                style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(15, 23, 42, 0.06)" }}
               >
                 <div>
                   <h3
@@ -5457,7 +5480,7 @@ export default function PublicStore() {
                   aria-label="Fechar"
                   className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-opacity hover:opacity-80 cursor-pointer"
                   style={{
-                    background: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9",
+                    background: isDark ? "rgba(255,255,255,0.08)" : "rgba(15, 23, 42, 0.06)",
                     color: theme.textPrimary,
                   }}
                 >
@@ -5648,7 +5671,7 @@ export default function PublicStore() {
                     setShowAddServicePicker(false);
                     setAddServiceFeedback(null);
                   }}
-                  className="px-6 py-3 rounded-2xl text-xs sm:text-sm font-bold transition-opacity hover:opacity-90 cursor-pointer shrink-0"
+                  className="px-6 py-3 rounded-full text-xs sm:text-sm font-bold transition-opacity hover:opacity-90 cursor-pointer shrink-0"
                   style={{
                     background: theme.btnPrimaryBg || accent,
                     color: theme.btnPrimaryText,
@@ -5694,8 +5717,8 @@ export default function PublicStore() {
                 </h3>
                 <button
                   onClick={() => setShowInfoModal(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center transition-colors"
-                  style={{ background: isDark ? "rgba(255,255,255,0.05)" : "#F1F5F9", color: theme.textPrimary }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+                  style={{ background: isDark ? "rgba(255,255,255,0.08)" : "rgba(15, 23, 42, 0.06)", color: theme.textPrimary }}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -5703,7 +5726,13 @@ export default function PublicStore() {
 
               {/* Content */}
               <div className="flex-1 overflow-y-auto px-7 pb-8">
-                <div className="flex flex-col rounded-3xl border" style={{ borderColor: cardBorderColor, background: isDark ? "rgba(255,255,255,0.02)" : "#FFFFFF" }}>
+                <div
+                  className="flex flex-col rounded-3xl border"
+                  style={{
+                    borderColor: cardBorderColor,
+                    background: isDark ? "rgba(255,255,255,0.04)" : "rgba(248, 250, 252, 0.72)",
+                  }}
+                >
 
                   {/* 1. Address */}
                   {hasLocationInfo && (
